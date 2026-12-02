@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Illumina library prep — Learn — Dr. Joshua Peñalba</title>
+<title>RAD-seq library prep — Resources — Dr. Joshua Peñalba</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -97,6 +97,7 @@
   .step-caption{ color: var(--ink-soft); max-width: 68ch; margin: 0 0 20px; font-size: 1.02rem; }
 
   .step-visual{ display:grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items:stretch; }
+  .step-visual.step-visual-solo{ grid-template-columns: 1fr; }
   @media (max-width: 760px){ .step-visual{ grid-template-columns: 1fr; } }
 
   .stage-card{
@@ -104,7 +105,7 @@
     background: var(--bg-raised); border: 1px solid var(--line); border-radius: 16px;
     padding: 20px; overflow: hidden; display:flex; flex-direction:column; justify-content:center;
   }
-  /* Positions the PCR play button in a corner of the SVG itself, not of the
+  /* Positions a play button in a corner of the SVG itself, not of the
      whole card -- so it stays pinned to the stage even when a methods
      accordion is appended below the SVG inside the same card. */
   .stage-svg-wrap{ position: relative; }
@@ -160,6 +161,12 @@
   .method-illus{ width:100%; max-width: 200px; height:auto; display:block; margin: 2px auto 8px; }
   .method-summary{ font-size: 0.86rem; font-weight:600; margin: 0 0 6px; }
   .method-detail{ font-size: 0.84rem; color: var(--ink-soft); margin:0; }
+  .method-note{
+    font-size: 0.82rem; color: var(--ink-soft); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px;
+  }
+  .method-note strong{ color: var(--ink); }
+  .variant-notes-block{ display:flex; flex-direction:column; gap: 8px; margin-top: 18px; }
 
   /* ---------- "Break it" mode ---------- */
   .breakit-block{
@@ -192,6 +199,17 @@
   .breakit-stage{ width:100%; height:auto; display:block; }
   .breakit-mitigation{ font-size: 0.86rem; color: var(--ink-soft); margin: 0; }
   .breakit-mitigation strong{ color: var(--ink); }
+
+  /* ---------- enzyme-choice interactive (restriction digestion sub-section) ---------- */
+  .enzyme-picker{ display:flex; flex-wrap:wrap; gap: 8px; margin: 4px 0 16px; }
+  .enzyme-pick-btn{
+    font: inherit; font-size: 0.82rem; font-weight:600; color: var(--ink-soft);
+    background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 8px 12px; cursor:pointer; text-align:left;
+  }
+  .enzyme-pick-btn:hover{ border-color: var(--accent); color: var(--accent); }
+  .enzyme-pick-btn.is-active{ background: var(--accent); border-color: var(--accent); color: #fff; }
+  .enzyme-pick-btn .pick-sub{ display:block; font-weight:400; font-size: 0.74rem; opacity: 0.8; }
 
   .licence-note{ margin-top: 20px; font-size: 0.78rem; color: var(--ink-faint); }
   .licence-note a{ border-bottom: 1px solid var(--line-strong); text-decoration:none; }
@@ -227,7 +245,7 @@
 <main>
   <div class="wrap">
     <p class="crumb"><a href="../../index.html">Home</a> → <a href="../index.html">Resources</a> → Sequencing</p>
-    <p class="eyebrow">Learn · Sequencing</p>
+    <p class="eyebrow">Resources · Sequencing</p>
     <h1 id="moduleTitle">Loading…</h1>
     <p class="module-subtitle" id="moduleSubtitle"></p>
 
@@ -236,7 +254,7 @@
       <ul id="objectivesList"></ul>
     </div>
 
-    <p class="scope-note">This is a first-draft prototype of the default library-prep path. Scroll to move between steps. Branch toggles (tagmentation, PCR-free, indexing strategies), "break it" failure mode, and the glossary are planned next.</p>
+    <p class="scope-note">This is a first-draft prototype of the default ddRAD path. Scroll to move between steps. Original RAD-seq, GBS and 2b-RAD are folded in as alternative methods at the steps where they actually differ, rather than as separate parallel tracks.</p>
 
     <div id="stepsContainer"></div>
 

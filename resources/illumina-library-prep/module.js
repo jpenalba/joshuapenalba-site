@@ -5,7 +5,7 @@
   step controls, every step gets its own section stacked on the page; moving
   between steps is just scrolling. Each step's molecule diagram is drawn
   large, since it's the focal point of the section. Logged in
-  learn/learning-spec.md §10.
+  resources/learning-spec.md §10.
 
   Each step renders its own static "tableau" (no longer animated continuously
   from the previous step's state, since both are simultaneously on the page).
@@ -17,7 +17,7 @@
   const res = await fetch('content.json');
   const content = await res.json();
 
-  document.title = `${content.title} — Learn — Dr. Joshua Peñalba`;
+  document.title = `${content.title} — Resources — Dr. Joshua Peñalba`;
   document.getElementById('moduleTitle').textContent = content.title;
   document.getElementById('moduleSubtitle').textContent = content.subtitle;
   const objList = document.getElementById('objectivesList');
@@ -905,7 +905,7 @@
   // not amount, so unlike Normalize's unequal clusters these are identical
   // -- each with an arrow converging into one shared tube.
   // Eppendorf tube icon (open lid), a shared illustration asset rather than
-  // a hand-drawn shape -- see learn/illustrations/. Its own viewBox is
+  // a hand-drawn shape -- see resources/illustrations/. Its own viewBox is
   // 83.02x123.66, with the tube body roughly centred at local x=56 and
   // its collar at local y=38.5; (cx, topY) positions that collar point.
   function drawTubeIcon(svg, cx, topY, w) {
