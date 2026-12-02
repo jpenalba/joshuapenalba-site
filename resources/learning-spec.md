@@ -1,7 +1,7 @@
 # Learning Modules Spec: Sequencing & Bioinformatics Animations
 
-> Planning document for Claude Code. Read this before working on anything under `learn/`.
-> Status: **v0.1 draft. Module 1 (Illumina library prep) only.** Further modules will be added to this file later.
+> Planning document for Claude Code. Read this before working on anything under `resources/`.
+> Status: **v0.2 draft. Module 1 (Illumina library prep) built; Module 2 (RAD-seq) in progress — see §11.** Further modules will be added to this file later.
 
 ---
 
@@ -41,7 +41,7 @@ Add a "Learn" section to my personal academic website: interactive, animated exp
 
 ## 4. Tech approach
 
-- **Rendering:** inline **SVG**, animated with **GSAP** (timeline per step, loaded from CDN with a pinned version, or vendored into `learn/vendor/`). Use **D3** only for data-driven plots in the data panel.
+- **Rendering:** inline **SVG**, animated with **GSAP** (timeline per step, loaded from CDN with a pinned version, or vendored into `resources/vendor/`). Use **D3** only for data-driven plots in the data panel.
 - **Structure:** each step is a GSAP timeline label. The player controls move between labels, so pausing, stepping and scrubbing all come from one mechanism.
 - **Content kept separate from code:** steps, captions, branch definitions and failure definitions live in a per-module JSON or JS data file, so I can edit the science without touching animation code.
 - **Accessibility:**
@@ -53,7 +53,7 @@ Add a "Learn" section to my personal academic website: interactive, animated exp
 
 ---
 
-## 5. Shared component kit (`learn/shared/`)
+## 5. Shared component kit (`resources/shared/`)
 
 Build these once and reuse them in every module:
 
@@ -73,7 +73,7 @@ Region colours must stay identical across every module, because the library mole
 ## 6. Proposed file structure
 
 ```
-learn/
+resources/
   index.html                  # landing page listing modules
   shared/                     # component kit (§5)
   vendor/                     # pinned GSAP/D3 if not using CDN
@@ -81,6 +81,10 @@ learn/
     index.html
     module.js                 # animation timelines
     content.json              # steps, captions, branches, failures
+  rad-seq/
+    index.html
+    module.js
+    content.json
 ```
 
 ---
@@ -162,14 +166,14 @@ Ancient/museum DNA damage (C→T excess at read ends) is mentioned as a teaser a
 ## 8. Scope for the first draft
 
 **Build first (prototype):**
-1. `learn/shared/player.js`, `palette.css`, `dna.js`: the minimum needed.
+1. `resources/shared/player.js`, `palette.css`, `dna.js`: the minimum needed.
 2. Module 1, steps 0–9 with the default path only and placeholder captions from §7.3.
 3. A simple data panel with just the size trace.
 
 **Then, once I've reviewed the prototype:**
 - Branch toggles (§7.4)
 - "Break it" mode (§7.5) and the remaining data-panel plot types
-- Glossary popovers, embed mode, `learn/index.html` landing page
+- Glossary popovers, embed mode, `resources/index.html` landing page
 
 **Out of scope for now:** cluster generation, sequencing by synthesis, PacBio, Nanopore and all bioinformatics modules. Each will get its own section in this spec.
 
@@ -190,6 +194,44 @@ Ancient/museum DNA damage (C→T excess at read ends) is mentioned as a teaser a
 | Date | Decision |
 |---|---|
 | 2026-11-24 | Spec created. Module 1 = Illumina library prep. Tech: static SVG + GSAP (+ D3 for plots). Library-type variants deferred to a later module. |
-| 2026-11-24 | First-draft prototype built per §8: `learn/shared/{player.js,dna.js,palette.css}`, `learn/illumina-library-prep/{index.html,module.js,content.json}`, default path only, steps 0–9, size-trace data panel. Region palette uses the Okabe–Ito colour-blind-safe set (P5/i5/Read1 cool, Read2/i7/P7 warm, insert neutral tan), each region also letter-labelled. GSAP 3.12.5 vendored into `learn/vendor/` rather than loaded from a CDN, so modules have no runtime dependency on CDN availability (satisfies the "must work offline once loaded" constraint) — D3 was not pulled in for this prototype since the only chart needed (the size trace) is a straightforward hand-rolled SVG path; D3 is deferred to when the shared `datapanel.js` gains the other plot types (duplication histogram, adapter-content, GC-content, per-base content). Steps 7 and 9's non-trace data-panel visuals (duplication histogram, reads-per-sample chart) are stood in for with light-weight DOM widgets (a cycle counter, a 3-row legend) rather than new chart types, to avoid pulling in D3 before it's otherwise needed. `learn/index.html` landing page and nav wiring into the three existing site pages are intentionally not done yet, per the scope note in §8 — existing pages were not touched. Not yet built: branch toggles (§7.4), "break it" mode (§7.5), glossary, embed mode. |
-| 2026-11-24 | Added `learn/index.html` (Resources landing page, listing this module plus a "planned" Bioinformatics category) and a "Resources" nav entry between Publications and Contact on every page, including the module page's own nav/breadcrumb. |
-| 2026-11-24 | **Interaction model changed from step-through-with-controls to continuous scroll**, per direct user feedback after reviewing the prototype: every step is now rendered at once, stacked vertically in document flow, and the learner moves between steps by scrolling rather than clicking ◀/▶/dots. This revises design principle §3.1 for this module and is the new default for future modules too, unless a specific module calls for paging. `learn/shared/player.js` (the step-controls component) is no longer used by Module 1 but is left in place in case a future module wants a paged mode. Each step's molecule diagram was also enlarged substantially (the shared stage viewBox grew from 640×200 to 700×230, the labelled region row from 20px/9px font to 36px/15px font, with proportional increases to every other glyph) since it's each section's focal point. A light reveal-on-scroll fade (skipped under `prefers-reduced-motion`) plays once per step; it's driven by checking each section's position on scroll/resize rather than `IntersectionObserver` alone, because an instant or very fast scroll (keyboard "End", a scrollbar drag) can move a section through the viewport between two rendered frames and never register as "intersecting," which would otherwise leave it stuck invisible. |
+| 2026-11-24 | First-draft prototype built per §8: `resources/shared/{player.js,dna.js,palette.css}`, `resources/illumina-library-prep/{index.html,module.js,content.json}`, default path only, steps 0–9, size-trace data panel. Region palette uses the Okabe–Ito colour-blind-safe set (P5/i5/Read1 cool, Read2/i7/P7 warm, insert neutral tan), each region also letter-labelled. GSAP 3.12.5 vendored into `resources/vendor/` rather than loaded from a CDN, so modules have no runtime dependency on CDN availability (satisfies the "must work offline once loaded" constraint) — D3 was not pulled in for this prototype since the only chart needed (the size trace) is a straightforward hand-rolled SVG path; D3 is deferred to when the shared `datapanel.js` gains the other plot types (duplication histogram, adapter-content, GC-content, per-base content). Steps 7 and 9's non-trace data-panel visuals (duplication histogram, reads-per-sample chart) are stood in for with light-weight DOM widgets (a cycle counter, a 3-row legend) rather than new chart types, to avoid pulling in D3 before it's otherwise needed. `resources/index.html` landing page and nav wiring into the three existing site pages are intentionally not done yet, per the scope note in §8 — existing pages were not touched. Not yet built: branch toggles (§7.4), "break it" mode (§7.5), glossary, embed mode. |
+| 2026-11-24 | Added `resources/index.html` (Resources landing page, listing this module plus a "planned" Bioinformatics category) and a "Resources" nav entry between Publications and Contact on every page, including the module page's own nav/breadcrumb. |
+| 2026-11-24 | **Interaction model changed from step-through-with-controls to continuous scroll**, per direct user feedback after reviewing the prototype: every step is now rendered at once, stacked vertically in document flow, and the learner moves between steps by scrolling rather than clicking ◀/▶/dots. This revises design principle §3.1 for this module and is the new default for future modules too, unless a specific module calls for paging. `resources/shared/player.js` (the step-controls component) is no longer used by Module 1 but is left in place in case a future module wants a paged mode. Each step's molecule diagram was also enlarged substantially (the shared stage viewBox grew from 640×200 to 700×230, the labelled region row from 20px/9px font to 36px/15px font, with proportional increases to every other glyph) since it's each section's focal point. A light reveal-on-scroll fade (skipped under `prefers-reduced-motion`) plays once per step; it's driven by checking each section's position on scroll/resize rather than `IntersectionObserver` alone, because an instant or very fast scroll (keyboard "End", a scrollbar drag) can move a section through the viewport between two rendered frames and never register as "intersecting," which would otherwise leave it stuck invisible. |
+| 2026-12-02 | Module 1 went through many further rounds (not individually logged here) across both content and interaction: Input QC was consolidated into Starting material, and Fragmentation QC/Library QC were consolidated into their own steps the same way, so every QC checkpoint now lives inside the step it belongs to rather than standing alone — the module ended at 7 steps. Fragmentation, End repair/A-tailing and Adapter ligation gained replayable GSAP animations (matching Library PCR's pattern) instead of static end-state diagrams. "Break it" gained several new failures (index hopping and adapter annealing on Pool and final QC; small peak/low output and adapter contamination on a new Final QC break-it block placed after Final QC), and method accordions were added wherever a step had a real alternative (extraction methods, indexing methods, amplification methods). The repo's `learn/` folder is renamed to `resources/` throughout (this file included) — the nav label was already "Resources" everywhere, only the path lagged. |
+| 2026-12-02 | **Module 2 (RAD-seq library prep) kicked off** — see §11. Folder: `resources/rad-seq/`. Scope agreed with the user before building: ddRAD (double digest, e.g. SbfI + MspI) is the default depicted path; original RAD-seq, GBS and 2b-RAD are folded in as a methods accordion at the restriction-digestion step, with short notes at any later step whose workflow they actually change (confirmed: GBS and 2b-RAD both commonly skip or minimize size selection) rather than full parallel tracks. A restriction-enzyme-choice sub-section was added at the digestion step (cutter frequency, in-silico digestion, empirical trials) with an interactive widget letting the learner pick a cutter-size combination and see the predicted fragment-size distribution shift. |
+
+---
+
+## 11. Module 2: RAD-seq library prep (ddRAD, GBS, 2b-RAD)
+
+### 11.1 Learning objectives
+After the module, a learner can:
+- Explain what a restriction-site-anchored library is and why it reduces genome representation reproducibly across samples.
+- Name the main RAD-seq variants (original RAD, ddRAD, GBS, 2b-RAD) and what mechanically distinguishes them.
+- Reason about restriction-enzyme choice for a study (cutter frequency vs. marker density, in-silico digestion, empirical trials) rather than taking a published enzyme pair on faith.
+- Recognise where in the ddRAD workflow samples get multiplexed, and why that's earlier than in standard Illumina shotgun prep.
+
+### 11.2 Default depicted path: ddRAD
+Double digest with a rare cutter + a frequent cutter (running example: **SbfI** + **MspI**), no mechanical shearing. Other variants are folded in as a methods accordion at the digestion step (where the mechanism actually diverges), plus short inline notes at any later step whose workflow they change — not full parallel tracks.
+
+| Variant | What's actually different | Steps it changes |
+|---|---|---|
+| Original RAD-seq (Baird et al. 2008) | Single enzyme digest, then random mechanical shearing of the far end (closer to standard shotgun prep: needs end-repair/A-tailing before the second adapter ligates) | Restriction digestion, adapter ligation |
+| ddRAD (Peterson et al. 2012) | Double digest (rare + frequent cutter), no shearing | — (default path) |
+| GBS (Elshire et al. 2011) | Single enzyme, adapters ligated directly to both sticky ends, size selection often skipped or minimal to keep cost per sample down | Restriction digestion, size selection |
+| 2b-RAD (Wang et al. 2012) | Type IIB enzyme cuts both sides of its recognition site, releasing uniform ~33–36 bp fragments directly — no shearing *and* no size selection needed | Restriction digestion, size selection |
+
+### 11.3 Core steps (storyboard)
+1. Starting material (+ Input QC consolidated in, matching Module 1's pattern) — intact high-molecular-weight DNA matters even more here since digestion needs clean template.
+2. Restriction digestion — animated double digest producing two distinct sticky-end overhangs. Methods accordion: the variant table above. Sub-section: enzyme choice for study design (§11.4).
+3. Adapter ligation — sticky-end ligation matching each overhang; P1 (barcoded, carries P5) on the rare-cutter end, P2 (Y-shaped, carries P7) on the frequent-cutter end to suppress common-cutter/common-cutter dimers. Note: this is where the sample index is introduced, earlier than in shotgun prep.
+4. Pool samples — barcoded samples combined right after ligation, before size selection or PCR.
+5. Size selection — tight window (gel/BluePippin/bead-based, reusing Module 1's illustrations). Note: GBS and 2b-RAD commonly skip or minimize this step.
+6. Library PCR — amplifies the pooled, size-selected library; optionally adds a second (PCR) index for combinatorial multiplexing.
+7. Pool and final QC — combine PCR sub-pools, final electropherogram/qPCR check.
+
+### 11.4 Restriction-enzyme choice for study design (new sub-section, step 2)
+Discussion: cutter frequency (4- vs. 6- vs. 8-cutters) trades off marker density against the fraction of the genome sampled; in-silico digestion against a reference (or a close relative's) genome before any wet-lab work; empirical trials to confirm the predicted size distribution holds before committing a full sample set. Paired with an **interactive widget**: the learner picks a cutter-size combination and sees the predicted fragment-size distribution shift, built from a simple model (expected fragment length ~ 4^k for a site of length k) rather than a real in-silico digest — good enough to show the qualitative effect of cutter choice without needing an actual reference genome in the browser.
+
+### 11.5 Open/deferred
+Break-it failures for this module (e.g. PCR duplicates swamping low-complexity libraries, allele dropout from null alleles at cut sites, enzyme star activity) are deferred until the core steps are built and reviewed, same order of operations as Module 1.
