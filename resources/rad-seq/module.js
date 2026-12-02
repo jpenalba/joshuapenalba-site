@@ -543,6 +543,85 @@
     DNA.el('path', { d, fill: 'var(--mol-backbone)', opacity: 0.25, stroke: 'var(--mol-backbone)', 'stroke-width': 1.6 }, svg);
   }
 
+  // ---------- Library PCR: a simple doubling grid (not Illumina's zoomed
+  // camera -- PCR itself isn't RAD-specific, so a lighter animation earns
+  // its keep here) ----------
+  const PCR_COLS = 8, PCR_ROWS = 8;
+
+  function pcrMolecule(parent, x, y) {
+    const g = DNA.group(parent, {});
+    const w = 26, capW = 6, h = 5, gap = 3;
+    const rows = [
+      { y: y - gap / 2 - h, left: 'var(--reg-p5)', right: 'var(--reg-p7)' },
+      { y: y + gap / 2, left: 'var(--reg-i5)', right: 'var(--reg-i7)' }
+    ];
+    rows.forEach(r => {
+      DNA.el('rect', { x: x - w / 2, y: r.y, width: capW, height: h, fill: r.left }, g);
+      DNA.el('rect', { x: x - w / 2 + capW, y: r.y, width: w - capW * 2, height: h, fill: 'var(--mol-backbone)' }, g);
+      DNA.el('rect', { x: x + w / 2 - capW, y: r.y, width: capW, height: h, fill: r.right }, g);
+    });
+    return g;
+  }
+
+  function buildPCRAnimation(svg, cycles) {
+    svg.innerHTML = '';
+    const counter = DNA.el('text', {
+      x: STAGE_W / 2, y: 24, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+      'font-size': 17, fill: 'var(--ink-soft)'
+    }, svg);
+    counter.textContent = 'Cycle 0 of ' + cycles + ' -- 1 molecule';
+
+    const gx0 = 40, gx1 = STAGE_W - 40, gy0 = 48, gy1 = STAGE_H - 14;
+    const cellW = (gx1 - gx0) / PCR_COLS, cellH = (gy1 - gy0) / PCR_ROWS;
+
+    const slots = [];
+    for (let r = 0; r < PCR_ROWS; r++) {
+      for (let c = 0; c < PCR_COLS; c++) {
+        slots.push({ x: gx0 + c * cellW + cellW / 2, y: gy0 + r * cellH + cellH / 2 });
+      }
+    }
+
+    const molecules = slots.map(s => {
+      const g = pcrMolecule(svg, s.x, s.y);
+      gsap.set(g, { opacity: 0, scale: 0.3, transformOrigin: `${s.x}px ${s.y}px` });
+      return g;
+    });
+    gsap.set(molecules[0], { opacity: 1, scale: 1 });
+
+    const tl = gsap.timeline({ paused: true });
+    let shown = 1, t = 0.5;
+    for (let cycle = 1; cycle <= cycles; cycle++) {
+      const target = Math.min(molecules.length, Math.pow(2, cycle));
+      const newOnes = molecules.slice(shown, target);
+      tl.call(() => { counter.textContent = `Cycle ${cycle} of ${cycles} -- ${target.toLocaleString()} molecules`; }, null, t);
+      tl.to(newOnes, { opacity: 1, scale: 1, duration: 0.5, stagger: 0.012, ease: 'back.out(1.4)' }, t);
+      shown = target;
+      t += 0.7;
+    }
+
+    return { timeline: tl };
+  }
+
+  // Final step: the same pool from "Pool samples," now amplified and
+  // checked -- drawn as a static version of that step's end state (no
+  // motion left to show, the pool itself hasn't changed shape).
+  function drawFinalPool(svg) {
+    svg.innerHTML = '';
+    const n = POOL_SAMPLES.length;
+    const centerX = STAGE_W / 2, y = MID_Y - 10;
+    const pooledW = 220, pooledH = 28;
+    const g = DNA.group(svg, {});
+    DNA.el('rect', { x: centerX - pooledW / 2, y: y - pooledH / 2, width: pooledW, height: pooledH, rx: pooledH / 2, fill: 'var(--mol-backbone)' }, g);
+    const chipW = (pooledW - 14) / n;
+    POOL_SAMPLES.forEach((s, i) => {
+      DNA.el('rect', { x: centerX - pooledW / 2 + 7 + i * chipW, y: y - pooledH / 2 + 4, width: chipW - 3, height: pooledH - 8, rx: 2, fill: s.color }, g);
+    });
+    DNA.el('text', {
+      x: centerX, y: y + pooledH / 2 + 28, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+      'font-size': 14, fill: 'var(--ink-soft)'
+    }, svg).textContent = 'Pooled, amplified library -- ready to sequence';
+  }
+
   // ---------- variant-divergence notes (GBS/2b-RAD/original RAD-seq callouts
   // at steps where they actually differ from the depicted ddRAD default) ----------
   function buildVariantNotes(mount, notes) {
@@ -704,7 +783,7 @@
         <h2>${step.title}</h2>
       </div>
       <p class="step-caption">${step.caption}</p>
-      <div class="step-visual${step.trace ? '' : ' step-visual-solo'}">
+      <div class="step-visual${(step.trace || step.qc || step.pcrCycles) ? '' : ' step-visual-solo'}">
         <div class="stage-card">
           <div class="stage-svg-wrap">
             <svg class="step-stage" id="${stageSvgId}" viewBox="0 0 ${STAGE_W} ${STAGE_H}" role="img" aria-label="Diagram at: ${step.title}"></svg>
@@ -712,9 +791,9 @@
           </div>
           ${step.extractionMethods || step.digestMethods ? '<div class="stage-methods"></div>' : ''}
         </div>
-        ${step.trace ? `
+        ${(step.trace || step.qc || step.pcrCycles) ? `
         <div class="data-panel">
-          <p class="data-panel-title mono">DNA fragment distribution</p><svg class="step-trace" viewBox="0 0 ${TRACE_W} ${TRACE_VIEW_H}" role="img" aria-label="Fragment size distribution at: ${step.title}"></svg>
+          ${step.trace ? `<p class="data-panel-title mono">DNA fragment distribution</p><svg class="step-trace" viewBox="0 0 ${TRACE_W} ${TRACE_VIEW_H}" role="img" aria-label="Fragment size distribution at: ${step.title}"></svg>` : ''}
           <div class="step-widgets"></div>
         </div>` : ''}
       </div>
@@ -743,6 +822,11 @@
       wirePlayButton(section, pool.timeline, 'Play pooling animation', 'Replay pooling animation');
     } else if (step.id === 'step4') {
       buildSizeSelectionStage(stageSvg, step.sizeSelect);
+    } else if (step.id === 'step5') {
+      const pcr = buildPCRAnimation(stageSvg, step.pcrCycles);
+      wirePlayButton(section, pcr.timeline, 'Play PCR animation', 'Replay PCR animation');
+    } else if (step.id === 'step6') {
+      drawFinalPool(stageSvg);
     }
 
     // --- trace ---
@@ -756,6 +840,16 @@
     }
     if (step.digestMethods) {
       buildMethodAccordion(stageMethods, step.digestMethods, step.id);
+    }
+
+    // --- widgets ---
+    if (step.qc) {
+      widgets.innerHTML = Object.entries(step.qc).map(([k, v]) =>
+        `<div class="qc-row"><span class="qc-key mono">${k.replace(/_/g, '/').toUpperCase()}</span><span class="qc-val mono">${v}</span></div>`
+      ).join('');
+    }
+    if (step.pcrCycles) {
+      widgets.innerHTML = `<div class="pcr-widget">Each PCR cycle roughly doubles the number of molecules -- and any bias with them.</div>`;
     }
 
     // --- sub-sections ---

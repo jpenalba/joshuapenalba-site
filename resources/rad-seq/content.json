@@ -143,6 +143,24 @@
         { "id": "2brad", "label": "2b-RAD", "note": "No size-selection step at all -- the enzyme itself released a uniform ~33-36 bp fragment, so there's nothing left to narrow." }
       ],
       "qc": null
+    },
+    {
+      "id": "step5",
+      "title": "Library PCR",
+      "caption": "The size-selected pool is amplified by PCR, using primers that anneal to the P5 and P7 sequences at each end -- the same strategy used in standard shotgun library prep, since by this point every fragment already has the same two ends regardless of which RAD variant produced it. Each cycle roughly doubles the number of molecules, turning a few nanograms of pooled, size-selected library into enough material to load on a sequencer.",
+      "animated": true,
+      "pcrCycles": 6,
+      "variantNotes": [
+        { "id": "gbs", "label": "GBS", "note": "GBS pools, often hundreds of samples at once, are sometimes amplified for fewer cycles to limit PCR duplicates given how large the pool already is." }
+      ],
+      "qc": null
+    },
+    {
+      "id": "step6",
+      "title": "Pool and final QC",
+      "caption": "The amplified pool is quantified and checked one more time before sequencing. A tight, well-defined size distribution confirms size selection worked; concentration and molarity set how the pool gets diluted and loaded. From here it loads directly onto the sequencer -- same as a standard shotgun library, just carrying many barcoded samples' worth of a deliberately reduced, reproducible slice of each genome instead of the whole thing.",
+      "trace": { "peaks": [ { "center": 400, "height": 1.0, "width": 55 } ] },
+      "qc": { "concentration": "14.2 ng/µL", "molarity": "4.8 nM", "average_size": "412 bp" }
     }
   ],
   "nextModule": null
