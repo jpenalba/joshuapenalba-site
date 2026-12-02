@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sequence capture (UCEs) — Resources — Dr. Joshua Peñalba</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/palette.css">
+<style>
+  :root{
+    --bg: #FAFAF7;
+    --bg-raised: #F3F2EC;
+    --ink: #17181A;
+    --ink-soft: #5C5F5B;
+    --ink-faint: #9A9C95;
+    --accent: #1F5C4D;
+    --accent-2: #3D4E8C;
+    --line: #DEDCD3;
+    --line-strong: #C7C4B6;
+    --max: 920px;
+    --dark-bg: #232320;
+    --dark-line: #3A3A36;
+    --dark-ink-soft: #B8B7AE;
+  }
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0; background: var(--bg); color: var(--ink);
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  a{ color: inherit; }
+  .mono{ font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.02em; }
+  .wrap{ max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- nav (same compact dark header as cv.html / publications.html) ---------- */
+  header{
+    background: var(--dark-bg); color: #F2F1EA;
+    border-bottom: 1px solid var(--dark-line);
+    position: sticky; top:0; z-index:50;
+  }
+  .nav-row{ display:flex; align-items:center; justify-content: space-between; padding: 16px 24px; max-width: var(--max); margin: 0 auto; }
+  .nav-mark{ font-family:'Manrope', sans-serif; font-weight:500; font-size: 1.05rem; color:#F2F1EA; text-decoration:none; }
+  nav ul{ list-style:none; display:flex; gap: 24px; margin:0; padding:0; }
+  nav a{ text-decoration:none; font-size: 0.82rem; color: var(--dark-ink-soft); letter-spacing: 0.03em; text-transform: uppercase; position:relative; }
+  nav a.current{ color:#F2F1EA; }
+  nav a::after{
+    content:''; position:absolute; left:0; right:0; bottom:-4px; height:2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transform: scaleX(0); transform-origin: left; transition: transform .25s ease;
+  }
+  nav a:hover::after, nav a:focus-visible::after{ transform: scaleX(1); }
+  .menu-btn{ display:none; background:none; border:1px solid var(--dark-line); border-radius:6px; padding:8px 10px; cursor:pointer; }
+  @media (max-width: 640px){
+    .nav-row{ position: relative; }
+    .menu-btn{ display:block; }
+    nav.site-nav{
+      display:none; position: absolute; top: 100%; left: 0; right: 0; z-index: 5;
+      background: var(--dark-bg); border-bottom: 1px solid var(--dark-line);
+    }
+    nav.site-nav.open{ display:block; }
+    nav.site-nav ul{ flex-direction: column; gap:0; padding: 8px 24px 16px; }
+    nav.site-nav li{ padding: 10px 0; border-top: 1px solid var(--dark-line); }
+    nav.site-nav li:first-child{ border-top:none; }
+  }
+
+  main{ padding: 40px 0 80px; }
+  .eyebrow{ font-size: 0.78rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 10px; }
+  .crumb{ font-size: 0.82rem; color: var(--ink-soft); margin: 0 0 18px; }
+  .crumb a{ text-decoration:none; border-bottom:1px solid var(--line-strong); }
+  .crumb a:hover{ color: var(--accent); border-color: var(--accent); }
+  h1{ font-family:'Manrope', sans-serif; font-size: 2rem; font-weight:700; margin: 0 0 10px; }
+  .module-subtitle{ color: var(--ink-soft); max-width: 60ch; margin: 0 0 28px; }
+
+  .objectives{ background: var(--bg-raised); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-bottom: 36px; }
+  .objectives h2{ font-family:'Manrope', sans-serif; font-size: 0.95rem; font-weight:600; margin: 0 0 10px; }
+  .objectives ul{ margin: 0; padding-left: 20px; }
+  .objectives li{ margin-bottom: 4px; font-size: 0.92rem; color: var(--ink-soft); }
+
+  .scope-note{ font-size: 0.82rem; color: var(--ink-faint); border-left: 2px solid var(--line-strong); padding-left: 12px; margin: 0 0 32px; max-width: 60ch; }
+
+  /* ---------- steps: one big section per step, scroll to move between them ---------- */
+  #stepsContainer{ display:flex; flex-direction:column; }
+  .step{
+    padding: 36px 0 44px; border-top: 1px solid var(--line);
+    opacity: 0; transform: translateY(18px);
+  }
+  .step:first-child{ border-top:none; padding-top:0; }
+  .step.is-visible{ opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce){ .step{ opacity:1; transform:none; } }
+
+  .step-head{ display:flex; align-items:baseline; gap: 12px; margin-bottom: 6px; flex-wrap:wrap; }
+  .step-eyebrow{ font-size: 0.74rem; color: var(--ink-faint); }
+  .step-head h2{ font-family:'Manrope', sans-serif; font-size: 1.3rem; font-weight:700; margin:0; }
+  .step-caption{ color: var(--ink-soft); max-width: 68ch; margin: 0 0 20px; font-size: 1.02rem; }
+
+  .step-visual{ display:grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items:stretch; }
+  .step-visual.step-visual-solo{ grid-template-columns: 1fr; }
+  @media (max-width: 760px){ .step-visual{ grid-template-columns: 1fr; } }
+
+  .stage-card{
+    position: relative;
+    background: var(--bg-raised); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px; overflow: hidden; display:flex; flex-direction:column; justify-content:center;
+  }
+  .stage-svg-wrap{ position: relative; }
+  .step-stage{ width: 100%; height: auto; display:block; }
+  .region-info{ min-height: 1.5em; font-size: 0.9rem; color: var(--ink-soft); margin: 12px 2px 0; text-align:center; }
+  .stage-methods{ width:100%; margin-top: 16px; }
+
+  .data-panel{
+    background: var(--bg-raised); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; display:flex; flex-direction:column; gap: 14px; justify-content:center;
+  }
+  .data-panel-title{ font-size: 0.74rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 -6px; }
+  .step-trace{ width:100%; height:auto; display:block; }
+  .step-widgets:empty{ display:none; }
+  .qc-row{ display:flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 0.86rem; }
+  .qc-row:last-child{ border-bottom:none; }
+  .qc-key{ color: var(--ink-faint); }
+  .pcr-widget{ font-size: 0.88rem; color: var(--ink-soft); align-self:center; }
+  .stage-play-btn{
+    position: absolute; left: 16px; bottom: 16px; z-index: 2;
+    width: 44px; height: 44px; border-radius: 50%; padding: 0;
+    border: none; background: var(--accent); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .stage-play-btn:hover, .stage-play-btn:focus-visible{ filter: brightness(1.12); outline: none; }
+  .stage-play-btn svg{ width: 18px; height: 18px; display: block; }
+
+  .method-accordion{ display:flex; flex-direction:column; gap: 4px; margin-top: 4px; }
+  .method-item{ border-top: 1px solid var(--line); }
+  .method-item:first-child{ border-top:none; }
+  .method-toggle{
+    width:100%; display:flex; align-items:center; gap: 6px; text-align:left;
+    background:none; border:none; padding: 10px 0; margin:0; cursor:pointer;
+    font: inherit; font-size: 0.86rem; color: var(--ink); font-weight:600;
+  }
+  .method-toggle:hover{ color: var(--accent); }
+  .method-chevron{ display:inline-block; transition: transform .2s ease; color: var(--ink-faint); }
+  .method-toggle.is-open .method-chevron{ transform: rotate(90deg); color: var(--accent); }
+  .method-panel{ padding: 0 0 14px; }
+  .method-illus{ width:100%; max-width: 200px; height:auto; display:block; margin: 2px auto 8px; }
+  .method-summary{ font-size: 0.86rem; font-weight:600; margin: 0 0 6px; }
+  .method-detail{ font-size: 0.84rem; color: var(--ink-soft); margin:0; }
+  .method-note{
+    font-size: 0.82rem; color: var(--ink-soft); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px;
+  }
+  .method-note strong{ color: var(--ink); }
+
+  /* ---------- "Break it" / sub-section grid (reused for Final QC) ---------- */
+  .breakit-block{
+    margin-top: 32px; padding-top: 28px; border-top: 1px dashed var(--line-strong);
+  }
+  .breakit-head h3{ font-family:'Manrope', sans-serif; font-size: 1.05rem; font-weight:700; margin: 0 0 14px; }
+  .breakit-text{ color: var(--ink-soft); max-width: 68ch; margin: 0 0 18px; }
+  .fragqc-visual{ display:grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items:stretch; }
+  @media (max-width: 760px){ .fragqc-visual{ grid-template-columns: 1fr; } }
+  .breakit-mitigation{ font-size: 0.86rem; color: var(--ink-soft); margin: 0; }
+  .breakit-mitigation strong{ color: var(--ink); }
+
+  /* ---------- recap link (Step 0) ---------- */
+  .recap-link-wrap{ margin-top: 10px; }
+  .recap-link{
+    display:inline-block; font-size: 0.86rem; font-weight:600;
+    color: var(--accent); text-decoration:none; border-bottom: 1px solid var(--accent);
+  }
+  .recap-link:hover{ color: var(--accent-2); border-color: var(--accent-2); }
+
+  /* ---------- on-target enrichment interactive (hybridization capture sub-section) ---------- */
+  .enrich-factors{ display:flex; flex-direction:column; gap: 14px; margin: 4px 0 18px; }
+  .enrich-factor-label{ font-size: 0.78rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 6px; }
+  .enrich-factor-row{ display:flex; gap: 8px; flex-wrap:wrap; }
+  .enrich-btn{
+    font: inherit; font-size: 0.82rem; font-weight:600; color: var(--ink-soft);
+    background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 8px 14px; cursor:pointer;
+  }
+  .enrich-btn:hover{ border-color: var(--accent); color: var(--accent); }
+  .enrich-btn.is-active{ background: var(--accent); border-color: var(--accent); color: #fff; }
+  .enrich-gauge{ width:100%; height: 28px; border-radius: 14px; overflow:hidden; display:flex; background: var(--line-strong); }
+  .enrich-gauge-ontarget{ background: var(--accent); height:100%; transition: width .35s ease; }
+  .enrich-gauge-label{ display:flex; justify-content:space-between; font-size: 0.86rem; color: var(--ink-soft); margin-top: 8px; }
+  .enrich-gauge-label strong{ color: var(--ink); }
+
+  .licence-note{ margin-top: 20px; font-size: 0.78rem; color: var(--ink-faint); }
+  .licence-note a{ border-bottom: 1px solid var(--line-strong); text-decoration:none; }
+
+  .foot-note{ margin-top: 20px; font-size: 0.76rem; color: var(--ink-faint); }
+  footer{ border-top: 1px solid var(--line); margin-top: 40px; }
+  footer .wrap{ padding: 24px; }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; scroll-behavior:auto !important; } }
+</style>
+</head>
+<body>
+
+<header id="siteHeader">
+  <div class="nav-row">
+    <a class="nav-mark" href="../../index.html">Peñalba Lab</a>
+    <nav class="site-nav" id="siteNav">
+      <ul>
+        <li><a href="../../index.html#research">Research</a></li>
+        <li><a href="../../index.html#people">People</a></li>
+        <li><a href="../../cv.html">CV</a></li>
+        <li><a href="../../publications.html">Publications</a></li>
+        <li><a href="../index.html" class="current">Resources</a></li>
+        <li><a href="../../index.html#site-footer">Contact</a></li>
+      </ul>
+    </nav>
+    <button class="menu-btn" aria-label="Toggle menu" aria-expanded="false" id="menuBtn">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 4.5H16M2 9H16M2 13.5H16" stroke="#F2F1EA" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <p class="crumb"><a href="../../index.html">Home</a> → <a href="../index.html">Resources</a> → Sequencing</p>
+    <p class="eyebrow">Resources · Sequencing</p>
+    <h1 id="moduleTitle">Loading…</h1>
+    <p class="module-subtitle" id="moduleSubtitle"></p>
+
+    <div class="objectives">
+      <h2>After this module, you can:</h2>
+      <ul id="objectivesList"></ul>
+    </div>
+
+    <p class="scope-note">This is a first-draft prototype of a standard in-solution, RNA-bait UCE capture workflow. Scroll to move between steps. Steps 1–5 (starting material through pre-capture library) are ordinary shotgun library prep, already covered in full by the Illumina library prep module, so they're compressed here into a single recap step — the detail below focuses on what's specific to sequence capture.</p>
+
+    <div id="stepsContainer"></div>
+
+    <p class="licence-note">Content licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="foot-note mono">© Joshua Peñalba — Berlin, Germany</p>
+  </div>
+</footer>
+
+<script src="../vendor/gsap-3.12.5.min.js"></script>
+<script src="../shared/dna.js"></script>
+<script src="module.js"></script>
+<script>
+  const btn = document.getElementById('menuBtn');
+  const nav = document.getElementById('siteNav');
+  btn.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open);
+  });
+</script>
+</body>
+</html>

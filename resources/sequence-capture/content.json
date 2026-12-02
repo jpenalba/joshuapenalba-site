@@ -1,0 +1,113 @@
+{
+  "title": "Sequence capture (UCEs)",
+  "subtitle": "Hybridization-based target enrichment for phylogenomics, using ultraconserved elements (UCEs) as the running example -- from a standard shotgun library to a capture-enriched, sequencer-ready pool.",
+  "objectives": [
+    "Explain that sequence capture starts from an ordinary indexed shotgun library, and that hybridization capture is an enrichment step inserted into that pipeline, not a distinct library chemistry.",
+    "Explain what ultraconserved elements (UCEs) are and why a conserved core with variable flanks makes them useful markers across deep evolutionary timescales.",
+    "Walk through the mechanics of hybridization capture: denaturation, biotinylated-RNA-bait binding, streptavidin bead pulldown, and stringency washes.",
+    "Explain why individually-indexed libraries are pooled before capture rather than captured one at a time.",
+    "Interpret the on-target/enrichment rate and reason about what raises or lowers it."
+  ],
+  "steps": [
+    {
+      "id": "step0",
+      "title": "Starting material → pre-capture library",
+      "caption": "Sequence capture starts from an ordinary, dual-indexed shotgun library: genomic DNA is extracted, sheared to ~400–600 bp, end-repaired and A-tailed, ligated to adapters carrying a sample-specific index, and amplified -- exactly the pipeline the Illumina library prep module covers in full. The one capture-relevant difference worth flagging here: because enrichment doesn't depend on intact restriction sites the way RAD-seq does, capture tolerates degraded, historical and museum-specimen DNA far better, which is a major reason researchers reach for it on older or poorly-preserved samples.",
+      "recapStages": ["Genomic DNA", "Sheared ~400-600bp", "End-repaired + A-tailed", "Adapter-ligated + indexed", "Pre-capture PCR"],
+      "recapLink": { "href": "../illumina-library-prep/index.html", "label": "See the full Illumina library prep walkthrough →" },
+      "qc": null
+    },
+    {
+      "id": "step1",
+      "title": "Pool libraries for capture",
+      "caption": "Several individually-indexed libraries -- commonly 6 to 8, sometimes more -- are combined into a single tube before capture. The expensive reagent in this workflow is the bait set, not the library, so pooling first means paying for one capture reaction per pool instead of one per sample; each library's own index still identifies it after sequencing.",
+      "trace": { "peaks": [ { "center": 460, "height": 0.6, "width": 70 }, { "center": 510, "height": 0.75, "width": 65 }, { "center": 540, "height": 0.55, "width": 75 }, { "center": 480, "height": 0.5, "width": 60 } ] },
+      "animated": true,
+      "qc": null
+    },
+    {
+      "id": "step2",
+      "title": "Hybridization capture",
+      "caption": "The pooled library is denatured into single strands, then mixed with biotinylated RNA baits -- short synthetic probes, typically ~120 bp, tiled across each UCE locus and its flanking sequence -- plus blocking oligos that soak up adapter sequences and repetitive DNA so they don't bind non-specifically. The mixture is held at a controlled hybridization temperature for roughly 24 hours while baits anneal to their complementary library fragments.",
+      "animated": true,
+      "baitMethods": [
+        {
+          "id": "rna-baits",
+          "label": "RNA baits (standard)",
+          "summary": "Synthetic biotinylated RNA probes, synthesized to match each target locus -- the standard chemistry for modern in-solution capture (e.g. MYbaits).",
+          "detail": "RNA:DNA hybrids formed between the bait and its target are more stable than DNA:DNA hybrids, which lets hybridization run under more stringent, specific conditions. Commercial bait sets are synthesized directly from a reference sequence, so a new taxon-specific or locus-specific panel can be ordered without cloning anything first."
+        },
+        {
+          "id": "dna-baits",
+          "label": "DNA baits (alternative)",
+          "summary": "Biotinylated DNA probes, often amplified from genomic or BAC-clone DNA rather than synthesized fresh for each locus.",
+          "detail": "An older, lower-cost alternative chemistry, still used in some settings, but DNA:DNA bait-target hybrids are less stable than RNA:DNA ones, so capture tends to run less specifically and can need more optimization to reach a comparable on-target rate."
+        },
+        {
+          "id": "array-capture",
+          "label": "Array-based capture (legacy)",
+          "summary": "The original hybridization-capture format: baits immobilized on a solid microarray surface rather than free in solution.",
+          "detail": "Library DNA was hybridized directly against probes printed on a NimbleGen-style microarray, then washed and eluted off the array surface. It was largely superseded by in-solution capture, which needs far less input DNA and no specialized array hardware, but understanding the array format explains where the field's capture terminology (e.g. \"bait,\" \"probe tiling density\") originated."
+        }
+      ],
+      "enrichWidget": {
+        "title": "What affects on-target enrichment",
+        "caption": "On-target rate -- the fraction of sequenced reads that actually land on a targeted locus -- is the single most useful number for judging whether a capture worked. It isn't fixed by the bait design alone: how well the baits match the taxon being captured, whether blocking oligos were used, and the quality of the input DNA all shift it. Toggle each factor to see the kind of swing researchers actually see between a clean capture and a disappointing one.",
+        "baseline": 70,
+        "factors": [
+          {
+            "id": "divergence",
+            "label": "Bait-to-taxon divergence",
+            "options": [
+              { "id": "close", "label": "Close", "delta": 10, "note": "Baits were designed from the same species or a close relative -- probe sequences match the target genome closely." },
+              { "id": "distant", "label": "Distant", "delta": -30, "note": "Baits were designed from a distant relative -- sequence divergence in the flanks (and sometimes the core) weakens hybridization." }
+            ],
+            "default": "close"
+          },
+          {
+            "id": "blocking",
+            "label": "Blocking oligos",
+            "options": [
+              { "id": "used", "label": "Used", "delta": 15, "note": "Blocking oligos soak up adapter sequences and repetitive DNA, keeping baits from being out-competed by non-target binding." },
+              { "id": "omitted", "label": "Omitted", "delta": -20, "note": "Without blockers, adapter-adapter and repeat-element binding competes with real bait-target hybridization." }
+            ],
+            "default": "used"
+          },
+          {
+            "id": "quality",
+            "label": "Input DNA quality",
+            "options": [
+              { "id": "high", "label": "High", "delta": 5, "note": "Intact, high-molecular-weight input gives baits clean, full-length targets to bind." },
+              { "id": "degraded", "label": "Degraded", "delta": -15, "note": "Fragmented or damaged input (e.g. older museum material) shortens or breaks up target sequences, so fewer full bait-length matches are available." }
+            ],
+            "default": "high"
+          }
+        ]
+      },
+      "qc": null
+    },
+    {
+      "id": "step3",
+      "title": "Bead capture & washes",
+      "caption": "Streptavidin-coated magnetic beads are added to bind the biotin tag on every bait -- including baits now hybridized to a target fragment. A magnetic rack pulls the beads (and anything bound to them) out of solution, and a series of increasingly stringent wash buffers strips away unbound, non-target DNA while the real bait-target duplexes stay anchored to the beads.",
+      "animated": true,
+      "qc": null
+    },
+    {
+      "id": "step4",
+      "title": "Post-capture PCR",
+      "caption": "The enriched material is amplified directly off the beads (or after elution), using the same P5/P7 primers as any shotgun library, to produce enough DNA to sequence. Because capture starts from a small fraction of the original pool -- only the on-target molecules survived the washes -- post-capture PCR often needs a few more cycles than a standard pre-capture amplification to reach a usable yield.",
+      "animated": true,
+      "pcrCycles": 6,
+      "qc": null
+    },
+    {
+      "id": "step5",
+      "title": "Pool captures and final QC",
+      "caption": "Post-capture reactions are pooled, and the result is checked one more time before sequencing: a clean size trace confirms the library is still well-formed, and the on-target rate -- usually measured by qPCR against a few known loci, or computed after a shallow sequencing run -- confirms the capture itself worked. A low on-target rate at this stage is the signal to revisit bait-taxon match, blocking, or input quality rather than simply sequencing deeper.",
+      "trace": { "peaks": [ { "center": 500, "height": 1.0, "width": 60 } ] },
+      "qc": { "concentration": "9.8 ng/µL", "molarity": "3.2 nM", "average_size": "512 bp", "on-target rate": "61%" }
+    }
+  ],
+  "nextModule": null
+}
