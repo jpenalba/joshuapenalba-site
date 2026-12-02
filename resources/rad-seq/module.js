@@ -381,6 +381,174 @@
     return { timeline: tl };
   }
 
+  // ---------- adapter ligation, animated ----------
+  // One ligated Y-adapter end: a short double-stranded "stem" (the primer
+  // binding site) runs parallel, just past the insert, before each strand
+  // peels off into its own single-stranded Y arm. Reused as-is from the
+  // Illumina module's own copy of this helper.
+  function drawYAdapterEnd(svg, { x, y, dir, fh, fgap, stemW, stemColor, armLength, spread, colorTop, colorBottom }) {
+    const topY = y - fgap / 2 - fh / 2, botY = y + fgap / 2 + fh / 2;
+    const stemX = dir === -1 ? x - stemW : x;
+    DNA.fragmentOverhang(svg, { x: stemX, y, width: stemW, height: fh, gap: fgap, color: stemColor, overhangs: {} });
+    const armX = dir === -1 ? x - stemW : x + stemW;
+    DNA.yAdapterEnd(svg, { x: armX, topY, botY, dir, armLength, spread, strokeWidth: fh, colorTop, colorBottom });
+  }
+
+  // P1: a straight (not Y-shaped) capped end carrying P5 on top, i5 on the
+  // bottom strand, and a short run of yellow ticks standing in for the
+  // sample-specific barcode it also carries.
+  function drawP1Adapter(parent, { x, y, dir, fh, fgap, capLen }) {
+    const topY = y - fgap / 2 - fh / 2, botY = y + fgap / 2 + fh / 2;
+    const x0 = dir === -1 ? x - capLen : x;
+    DNA.el('rect', { x: x0, y: topY - fh / 2, width: capLen, height: fh, rx: 2, fill: 'var(--reg-p5)' }, parent);
+    DNA.el('rect', { x: x0, y: botY - fh / 2, width: capLen, height: fh, rx: 2, fill: 'var(--reg-i5)' }, parent);
+    for (let i = 0; i < 3; i++) {
+      const tx = x0 + capLen * 0.22 + i * capLen * 0.26;
+      DNA.el('line', { x1: tx, y1: topY - fh, x2: tx, y2: botY + fh, stroke: 'var(--mol-highlight)', 'stroke-width': 1.4 }, parent);
+    }
+  }
+
+  // Starts from the digested fragments (same data as step1's end state):
+  // fragments with one end of each enzyme get both adapters slid on; the
+  // same-enzyme-ended ones just dim, since no adapter pair can complete them.
+  function buildLigationAnimation(svg) {
+    svg.innerHTML = '';
+    const height = 7, gap = 5;
+    const adFh = 7, adFgap = 5, adStemW = 9, adArmLength = 22, adSpread = 13, p1CapLen = 20;
+
+    const items = DIGEST_FRAGS.map(f => {
+      const useful = f.left !== f.right;
+      const g = DNA.group(svg, {});
+      DNA.fragmentOverhang(g, { x: f.x, y: f.y, width: f.w, height, gap, overhangs: {} });
+      digestEndMarker(g, f.x, f.y, f.left);
+      digestEndMarker(g, f.x + f.w, f.y, f.right);
+      if (!useful) {
+        gsap.set(g, { opacity: 0.35 });
+        return { adapters: [] };
+      }
+      const leftIsRare = f.left === 'rare';
+      const p1 = DNA.group(svg, {});
+      drawP1Adapter(p1, { x: leftIsRare ? f.x : f.x + f.w, y: f.y, dir: leftIsRare ? -1 : 1, fh: adFh, fgap: adFgap, capLen: p1CapLen });
+      const p2 = DNA.group(svg, {});
+      drawYAdapterEnd(p2, {
+        x: leftIsRare ? f.x + f.w : f.x, y: f.y, dir: leftIsRare ? 1 : -1,
+        fh: adFh, fgap: adFgap, stemW: adStemW, stemColor: 'var(--reg-read1)',
+        armLength: adArmLength, spread: adSpread, colorTop: 'var(--reg-p7)', colorBottom: 'var(--reg-i7)'
+      });
+      gsap.set(p1, { x: leftIsRare ? -32 : 32, opacity: 0 });
+      gsap.set(p2, { x: leftIsRare ? 32 : -32, opacity: 0 });
+      return { adapters: [p1, p2] };
+    });
+
+    const tl = gsap.timeline({ paused: true });
+    let t = 0.3;
+    items.forEach(it => {
+      if (it.adapters.length) {
+        tl.to(it.adapters, { x: 0, opacity: 1, duration: 0.7, ease: 'power2.out' }, t);
+        t += 0.12;
+      }
+    });
+
+    return { timeline: tl };
+  }
+
+  // ---------- pool samples, animated ----------
+  const POOL_SAMPLES = [
+    { label: 'Sample A', color: 'var(--reg-p5)' },
+    { label: 'Sample B', color: 'var(--reg-read1)' },
+    { label: 'Sample C', color: 'var(--reg-p7)' },
+    { label: 'Sample D', color: 'var(--reg-i7)' }
+  ];
+
+  function buildPoolAnimation(svg) {
+    svg.innerHTML = '';
+    const n = POOL_SAMPLES.length;
+    const barW = 110, barH = 18, gapY = 16;
+    const startY = 28, centerX = STAGE_W / 2;
+
+    const bars = POOL_SAMPLES.map((s, i) => {
+      const y = startY + i * (barH + gapY);
+      const g = DNA.group(svg, {});
+      DNA.el('rect', { x: centerX - barW / 2, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: s.color }, g);
+      DNA.el('text', {
+        x: centerX, y: y + 4, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+        'font-size': 11, 'font-weight': 700, fill: '#fff'
+      }, g).textContent = s.label;
+      return { g, y };
+    });
+
+    const poolY = startY + n * (barH + gapY) + 24;
+    const pooledW = 150, pooledH = 22;
+    const pooled = DNA.group(svg, {});
+    DNA.el('rect', { x: centerX - pooledW / 2, y: poolY - pooledH / 2, width: pooledW, height: pooledH, rx: pooledH / 2, fill: 'var(--mol-backbone)' }, pooled);
+    const chipW = (pooledW - 12) / n;
+    POOL_SAMPLES.forEach((s, i) => {
+      DNA.el('rect', { x: centerX - pooledW / 2 + 6 + i * chipW, y: poolY - pooledH / 2 + 3, width: chipW - 3, height: pooledH - 6, rx: 2, fill: s.color }, pooled);
+    });
+    const poolLabel = DNA.el('text', {
+      x: centerX, y: poolY + pooledH / 2 + 22, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+      'font-size': 13, fill: 'var(--ink-soft)', opacity: 0
+    }, svg);
+    poolLabel.textContent = 'Pooled library';
+    gsap.set(pooled, { opacity: 0, scale: 0.7, transformOrigin: `${centerX}px ${poolY}px` });
+
+    const tl = gsap.timeline({ paused: true });
+    bars.forEach((b, i) => {
+      tl.to(b.g, {
+        y: `+=${poolY - b.y}`, scale: 0.4, opacity: 0, duration: 0.8, ease: 'power2.inOut',
+        transformOrigin: 'center center'
+      }, 0.3 + i * 0.12);
+    });
+    tl.to(pooled, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)' }, 1.15)
+      .to(poolLabel, { opacity: 1, duration: 0.4 }, 1.4);
+
+    return { timeline: tl };
+  }
+
+  // ---------- size selection: a static annotated view of the pooled
+  // distribution with the kept window shaded (no play button -- there's no
+  // motion to show, just where the cut falls) ----------
+  function buildSizeSelectionStage(svg, data) {
+    svg.innerHTML = '';
+    const padL = 54, padR = 54, padB = 44, padT = 34;
+    const x0 = padL, x1 = STAGE_W - padR, y0 = STAGE_H - padB, y1 = padT;
+    const xMax = 1000;
+    const xPos = bp => x0 + (bp / xMax) * (x1 - x0);
+
+    DNA.el('line', { x1: x0, y1: y0, x2: x1, y2: y0, stroke: 'var(--line-strong)', 'stroke-width': 1 }, svg);
+    [0, 250, 500, 750, 1000].forEach(bp => {
+      DNA.el('text', { x: xPos(bp), y: y0 + 20, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 14, fill: 'var(--ink-soft)' }, svg).textContent = bp;
+    });
+    DNA.el('text', { x: (x0 + x1) / 2, y: y0 + 40, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 13, fill: 'var(--ink-soft)' }, svg).textContent = 'fragment size (bp)';
+
+    const keepX0 = xPos(data.keepMin), keepX1 = xPos(data.keepMax);
+    DNA.el('rect', { x: keepX0, y: y1, width: keepX1 - keepX0, height: y0 - y1, fill: 'var(--accent)', opacity: 0.12 }, svg);
+    [keepX0, keepX1].forEach(kx => {
+      DNA.el('line', { x1: kx, y1: y1, x2: kx, y2: y0, stroke: 'var(--accent)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, svg);
+    });
+    DNA.el('text', {
+      x: (keepX0 + keepX1) / 2, y: y1 - 10, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+      'font-size': 14, 'font-weight': 600, fill: 'var(--accent)'
+    }, svg).textContent = `keep: ${data.keepMin}-${data.keepMax} bp`;
+
+    const n = 160;
+    let d = `M ${xPos(0)} ${y0}`;
+    for (let i = 0; i <= n; i++) {
+      const bp = (i / n) * xMax;
+      let v = 0;
+      data.peaks.forEach(p => { v += p.height * Math.exp(-((bp - p.center) ** 2) / (2 * p.width * p.width)); });
+      d += ` L ${xPos(bp)} ${y0 - v * (y0 - y1 - 10)}`;
+    }
+    d += ` L ${xPos(xMax)} ${y0} Z`;
+    DNA.el('path', { d, fill: 'var(--mol-backbone)', opacity: 0.25, stroke: 'var(--mol-backbone)', 'stroke-width': 1.6 }, svg);
+  }
+
+  // ---------- variant-divergence notes (GBS/2b-RAD/original RAD-seq callouts
+  // at steps where they actually differ from the depicted ddRAD default) ----------
+  function buildVariantNotes(mount, notes) {
+    mount.innerHTML = notes.map(n => `<div class="method-note"><strong>${n.label}:</strong> ${n.note}</div>`).join('');
+  }
+
   // ---------- size-trace chart (fixed 0-1000bp scale, Gaussian peaks) ----------
   const TRACE_W = 380, TRACE_H = 150, TRACE_PAD = 28;
   const TRACE_VIEW_H = TRACE_H + 48;
@@ -536,7 +704,7 @@
         <h2>${step.title}</h2>
       </div>
       <p class="step-caption">${step.caption}</p>
-      <div class="step-visual">
+      <div class="step-visual${step.trace ? '' : ' step-visual-solo'}">
         <div class="stage-card">
           <div class="stage-svg-wrap">
             <svg class="step-stage" id="${stageSvgId}" viewBox="0 0 ${STAGE_W} ${STAGE_H}" role="img" aria-label="Diagram at: ${step.title}"></svg>
@@ -544,11 +712,13 @@
           </div>
           ${step.extractionMethods || step.digestMethods ? '<div class="stage-methods"></div>' : ''}
         </div>
+        ${step.trace ? `
         <div class="data-panel">
-          ${step.trace ? `<p class="data-panel-title mono">DNA fragment distribution</p><svg class="step-trace" viewBox="0 0 ${TRACE_W} ${TRACE_VIEW_H}" role="img" aria-label="Fragment size distribution at: ${step.title}"></svg>` : ''}
+          <p class="data-panel-title mono">DNA fragment distribution</p><svg class="step-trace" viewBox="0 0 ${TRACE_W} ${TRACE_VIEW_H}" role="img" aria-label="Fragment size distribution at: ${step.title}"></svg>
           <div class="step-widgets"></div>
-        </div>
+        </div>` : ''}
       </div>
+      ${step.variantNotes ? '<div class="variant-notes-block"></div>' : ''}
       ${step.inputQC ? '<div class="breakit-block inputqc-block"></div>' : ''}
       ${step.enzymeChoice ? '<div class="breakit-block enzyme-choice-block"></div>' : ''}
     `;
@@ -564,8 +734,15 @@
       drawGenomicBulk(stageSvg);
     } else if (step.id === 'step1') {
       const digest = buildDigestionAnimation(stageSvg);
-      section._digestTimeline = digest.timeline;
       wirePlayButton(section, digest.timeline, 'Play digestion animation', 'Replay digestion animation');
+    } else if (step.id === 'step2') {
+      const ligation = buildLigationAnimation(stageSvg);
+      wirePlayButton(section, ligation.timeline, 'Play ligation animation', 'Replay ligation animation');
+    } else if (step.id === 'step3') {
+      const pool = buildPoolAnimation(stageSvg);
+      wirePlayButton(section, pool.timeline, 'Play pooling animation', 'Replay pooling animation');
+    } else if (step.id === 'step4') {
+      buildSizeSelectionStage(stageSvg, step.sizeSelect);
     }
 
     // --- trace ---
@@ -582,6 +759,9 @@
     }
 
     // --- sub-sections ---
+    if (step.variantNotes) {
+      buildVariantNotes(section.querySelector('.variant-notes-block'), step.variantNotes);
+    }
     if (step.inputQC) {
       buildInputQC(section.querySelector('.inputqc-block'), step.inputQC);
     }

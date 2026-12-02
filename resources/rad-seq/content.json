@@ -107,6 +107,42 @@
         ]
       },
       "qc": null
+    },
+    {
+      "id": "step2",
+      "title": "Adapter ligation",
+      "caption": "Two different adapters ligate, one per end -- not interchangeably. P1 ligates to the SbfI (rare-cutter) end and carries P5 plus a sample-specific barcode; P2 is Y-shaped, ligates to the MspI (frequent-cutter) end, and carries P7. Only a fragment with one end of each type can carry both P5 and P7, so only those can bridge-amplify on the flow cell -- same-enzyme-ended fragments are excluded here regardless of what happens to them later.",
+      "trace": { "peaks": [ { "center": 380, "height": 0.8, "width": 130 } ] },
+      "animated": true,
+      "variantNotes": [
+        { "id": "rad", "label": "Original RAD-seq", "note": "The barcoded P1 adapter ligates to the enzyme-cut end right away; the far, randomly-sheared end still needs end-repair and A-tailing before P2 can ligate, exactly as in standard shotgun prep." },
+        { "id": "gbs", "label": "GBS", "note": "A single enzyme leaves the same sticky end on both sides, so P1 and P2 both ligate directly -- there's no rare-cutter/frequent-cutter distinction to sort fragments by." },
+        { "id": "2brad", "label": "2b-RAD", "note": "Adapters ligate directly onto the short, uniform fragment the enzyme already released -- again, no sorting by cutter type needed." }
+      ],
+      "qc": null
+    },
+    {
+      "id": "step3",
+      "title": "Pool samples",
+      "caption": "Because every sample's P1 adapter already carries a unique barcode, differently-barcoded samples can be combined into a single tube right here -- long before PCR or sequencing. From this point on, size selection, amplification and loading all happen once for the whole pool instead of once per sample, which is a big part of why RAD-seq scales to hundreds of individuals at a reasonable cost -- samples multiplex much earlier than in standard shotgun library prep.",
+      "trace": { "peaks": [ { "center": 360, "height": 0.6, "width": 90 }, { "center": 400, "height": 0.75, "width": 85 }, { "center": 420, "height": 0.55, "width": 95 }, { "center": 375, "height": 0.5, "width": 80 } ] },
+      "animated": true,
+      "qc": null
+    },
+    {
+      "id": "step4",
+      "title": "Size selection",
+      "caption": "The pooled library runs on a gel (or a bead-based size-selection step), and a window is cut out around the target insert range -- removing unligated adapter and anything outside the length the flow cell clusters efficiently. Unlike a single sample's smear in standard shotgun prep, this pool still carries a mix of several samples' fragment distributions, so the window has to work reasonably well for all of them at once.",
+      "sizeSelect": {
+        "keepMin": 300,
+        "keepMax": 500,
+        "peaks": [ { "center": 360, "height": 0.6, "width": 90 }, { "center": 400, "height": 0.75, "width": 85 }, { "center": 420, "height": 0.55, "width": 95 }, { "center": 375, "height": 0.5, "width": 80 } ]
+      },
+      "variantNotes": [
+        { "id": "gbs", "label": "GBS", "note": "Size selection is frequently skipped or kept minimal to maximize throughput and minimize cost -- at the expense of a less uniform insert size." },
+        { "id": "2brad", "label": "2b-RAD", "note": "No size-selection step at all -- the enzyme itself released a uniform ~33-36 bp fragment, so there's nothing left to narrow." }
+      ],
+      "qc": null
     }
   ],
   "nextModule": null

@@ -97,6 +97,7 @@
   .step-caption{ color: var(--ink-soft); max-width: 68ch; margin: 0 0 20px; font-size: 1.02rem; }
 
   .step-visual{ display:grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items:stretch; }
+  .step-visual.step-visual-solo{ grid-template-columns: 1fr; }
   @media (max-width: 760px){ .step-visual{ grid-template-columns: 1fr; } }
 
   .stage-card{
@@ -165,6 +166,7 @@
     border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px;
   }
   .method-note strong{ color: var(--ink); }
+  .variant-notes-block{ display:flex; flex-direction:column; gap: 8px; margin-top: 18px; }
 
   /* ---------- "Break it" mode ---------- */
   .breakit-block{
