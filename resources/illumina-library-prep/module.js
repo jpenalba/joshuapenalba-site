@@ -17,7 +17,7 @@
   const res = await fetch('content.json');
   const content = await res.json();
 
-  document.title = `${content.title} — Learn — Dr. Joshua Peñalba`;
+  document.title = `${content.title} — Resources — Dr. Joshua Peñalba`;
   document.getElementById('moduleTitle').textContent = content.title;
   document.getElementById('moduleSubtitle').textContent = content.subtitle;
   const objList = document.getElementById('objectivesList');

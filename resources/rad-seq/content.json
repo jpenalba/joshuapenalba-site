@@ -1,0 +1,113 @@
+{
+  "title": "RAD-seq library prep",
+  "subtitle": "Restriction-site-anchored sequencing for population genomics, from genomic DNA to a pooled, sequencer-ready library.",
+  "objectives": [
+    "Explain why RAD-seq reduces genome representation reproducibly across samples, and why that matters for population genomics.",
+    "Name the main RAD-seq variants (original RAD-seq, ddRAD, GBS, 2b-RAD) and what mechanically distinguishes them.",
+    "Reason about restriction-enzyme choice for a study: cutter frequency, in-silico digestion, and empirical trials.",
+    "Explain why samples are multiplexed earlier in RAD-seq than in standard shotgun library prep."
+  ],
+  "steps": [
+    {
+      "id": "step0",
+      "title": "Starting material",
+      "caption": "RAD-seq starts from the same high-molecular-weight genomic DNA as any shotgun library, but intactness matters even more here: a clean restriction digest needs full-length, undamaged template, so nicked or degraded DNA shows up as missing or incomplete fragments rather than just a shifted size distribution.",
+      "trace": { "peaks": [ { "center": 900, "height": 1.0, "width": 70 } ] },
+      "extractionMethods": [
+        {
+          "id": "column",
+          "label": "Column-based (silica membrane)",
+          "summary": "DNA selectively binds a silica membrane in a chaotropic salt buffer, impurities wash through, then DNA elutes in a low-salt buffer or water.",
+          "detail": "Lysed sample is mixed with a chaotropic salt buffer (e.g. guanidinium) that makes DNA bind a silica membrane in a spin column, while proteins, salts and other contaminants pass through during wash steps; purified DNA is then eluted off the membrane. It's fast and scales well with manual or automated (robotic) processing, and needs no hazardous organic solvents, but the membrane's binding capacity can shear or exclude very large fragments, and repeated washes can reduce yield from low-input samples."
+        },
+        {
+          "id": "beads",
+          "label": "Magnetic bead-based",
+          "summary": "Paramagnetic beads reversibly bind DNA in a binding buffer, are pulled out of solution with a magnet, washed, then DNA is released in an elution buffer.",
+          "detail": "Similar chemistry to silica columns, but the solid phase is a suspension of paramagnetic beads instead of a fixed membrane: beads are mixed directly into the lysate, bound DNA is captured against a magnetic rack, unbound contaminants are washed away, and the beads are resuspended in elution buffer to release the DNA. It's the easiest method to automate in a 96-well format and handles very high-molecular-weight DNA more gently than a column, but the reagents tend to cost more per sample than columns."
+        },
+        {
+          "id": "phenolchloroform",
+          "label": "Phenol-chloroform extraction",
+          "summary": "A classic manual method: DNA partitions into the aqueous phase of a phenol-chloroform mixture, leaving proteins and lipids behind in the organic phase.",
+          "detail": "Lysed sample is mixed with phenol and chloroform; after centrifugation it separates into an upper aqueous phase holding the DNA and a lower organic phase holding denatured proteins and lipids, with cellular debris trapped at the interface. The aqueous phase is transferred off and the DNA is concentrated by ethanol precipitation. It yields very high-molecular-weight, high-purity DNA and needs no specialised kit, but it's slow, hands-on, and uses hazardous, toxic organic solvents that need careful handling and disposal."
+        }
+      ],
+      "inputQC": {
+        "title": "Input QC",
+        "caption": "Before digestion, check how much DNA there is, how intact it is, and how clean it is. Low integrity -- a DIN well below the high-quality range -- predicts a poor digest even before an enzyme is added: nicked template gets cut at random in addition to the enzyme's own sites, adding noise that looks like missing loci.",
+        "gel": {
+          "lanes": [
+            { "type": "ladder", "label": ["Ladder"] },
+            { "type": "intact", "label": ["High MW"] },
+            { "type": "moderate", "label": ["Moderate", "degradation"] },
+            { "type": "degraded", "label": ["Heavy", "degradation"] }
+          ],
+          "ladderBands": [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+          "ladderBright": [500, 1000]
+        },
+        "qc": { "concentration": "38 ng/µL", "integrity": "DIN 8.6", "a260_280": "1.86", "a260_230": "2.1" },
+        "quantMethods": [
+          {
+            "id": "nanodrop",
+            "label": "Spectrophotometry (NanoDrop)",
+            "summary": "Shines UV light through a small sample droplet and measures how much is absorbed at 260 nm.",
+            "detail": "A drop of sample bridges two fibre-optic pedestals. Light at 260 nm, where nucleic acids absorb, and 280 nm, where proteins absorb, passes through the drop to a detector. The A260/280 ratio flags protein contamination — a value near 1.8 is considered clean DNA, and lower values suggest leftover protein. The A260/230 ratio flags contamination from salts, phenol and other extraction reagents — clean DNA is usually between about 2.0 and 2.2. That makes it a useful, reagent-free first look at how much contaminant is in a sample, but it measures all nucleic acids and contaminants together, so it tends to overestimate the DNA actually available to digest."
+          },
+          {
+            "id": "qubit",
+            "label": "Fluorometry (Qubit)",
+            "summary": "Uses a dye that only lights up once bound to double-stranded DNA, then measures that glow.",
+            "detail": "The sample is mixed with a dye that fluoresces only once bound to double-stranded DNA. A targeted light source excites the dye, and a detector measures the emitted fluorescence, which scales with dsDNA concentration. Because it only reports double-stranded DNA — not RNA, single-stranded DNA or contaminants — it's the more accurate method for estimating how much template is actually available to digest, so its values are the ones to use when calculating how much enzyme and input to use."
+          }
+        ]
+      },
+      "qc": null
+    },
+    {
+      "id": "step1",
+      "title": "Restriction digestion",
+      "caption": "Two restriction enzymes cut the genome at defined recognition sites instead of randomly: a rare 8-cutter (SbfI) and a frequent 4-cutter (MspI). Every individual is cut at the same sites, so the same set of loci recurs across samples -- the core trick that makes RAD-seq reproducible rather than just reduced.",
+      "trace": { "peaks": [ { "center": 300, "height": 0.8, "width": 130 } ] },
+      "animated": true,
+      "digestMethods": [
+        {
+          "id": "ddrad",
+          "label": "ddRAD (double digest)",
+          "summary": "Two enzymes cut simultaneously -- a rare cutter and a frequent cutter -- so every fragment's two ends are already sticky and ready for ligation, no shearing needed.",
+          "detail": "Genomic DNA is digested with both enzymes in one reaction. Fragments between a rare-cutter site and the nearest frequent-cutter site carry one of each overhang and get adapters at both ends; fragments between two sites of the same enzyme carry the same overhang twice and are excluded later, either by size selection or because they can't form a complete flow-cell-binding molecule. It's fast -- one digest, no shearing, no end-repair -- and gives a highly reproducible locus set across samples, since the same recognition sites are cut every time."
+        },
+        {
+          "id": "rad",
+          "label": "Original RAD-seq",
+          "summary": "A single enzyme cuts one end; the DNA is then randomly sheared, so the other end needs end-repair and A-tailing before a second adapter ligates.",
+          "detail": "The first adapter (carrying the barcode) ligates to the enzyme-cut, sticky end. The DNA is then randomly sheared to the target size, leaving the far end jagged -- it goes through the same end-repair, A-tailing and blunt-adapter ligation used in standard shotgun prep before the library is complete. It was the original RAD-seq design and still gives good locus coverage, but the extra shearing and end-repair steps make it slower and more input-hungry than ddRAD."
+        },
+        {
+          "id": "gbs",
+          "label": "GBS (Genotyping-by-Sequencing)",
+          "summary": "A single enzyme cuts both ends directly -- no shearing, and size selection is often skipped entirely to keep cost per sample as low as possible.",
+          "detail": "A single frequent-cutter enzyme digests the genome, and adapters ligate straight onto both sticky ends -- no shearing, no end-repair. Size selection is frequently skipped or kept minimal, trading a less uniform fragment-size distribution for a much simpler, cheaper protocol that scales to very large sample numbers. It was designed for cost-effective genotyping of large plant and animal breeding panels, where sheer sample throughput matters more than per-locus uniformity."
+        },
+        {
+          "id": "2brad",
+          "label": "2b-RAD",
+          "summary": "A Type IIB enzyme cuts on both sides of its recognition site, releasing short, uniformly-sized fragments directly -- no shearing and no size selection needed.",
+          "detail": "Type IIB restriction enzymes (e.g. BsaXI) recognise a site but cut at a fixed distance away on both sides of it, excising a short (~33-36 bp) fragment directly from the genome. Because every fragment comes out essentially the same length, there's no shearing and no size-selection step at all -- the enzyme itself enforces uniformity. The trade-off is a much shorter read per locus, which limits some downstream uses (e.g. it can't resolve longer haplotypes or structural variants at a locus) even though it excels at high-density SNP genotyping."
+        }
+      ],
+      "enzymeChoice": {
+        "title": "Choosing a restriction enzyme pair",
+        "caption": "The right combination depends on the question. A frequent cutter mostly sets the typical fragment length (and so whether fragments land in a sequenceable size range); a rare cutter mostly sets how many loci you end up with. Before committing a lab's worth of samples, researchers predict the expected fragment-size distribution with an in-silico digest of a reference genome (or a close relative's), then run a handful of real samples through the chosen enzymes to confirm the prediction holds before scaling up.",
+        "combos": [
+          { "id": "4-4", "label": "Two 4-cutters", "sub": "two frequent cutters", "k1": 4, "k2": 4, "note": "Many small fragments, tightly packed across the genome -- dense markers, but a lot of sequencing needed to cover them all at useful depth." },
+          { "id": "4-8", "label": "4-cutter + 8-cutter", "sub": "ddRAD default: MspI + SbfI", "k1": 4, "k2": 8, "note": "A practical sweet spot: the frequent cutter keeps fragments in a sequenceable size range, while the rare cutter keeps the number of loci manageable." },
+          { "id": "6-6", "label": "Two 6-cutters", "sub": "two intermediate cutters", "k1": 6, "k2": 6, "note": "Fragments average a couple of kb -- too large for a standard short-read insert without discarding most of the DNA in size selection." },
+          { "id": "8-8", "label": "Two 8-cutters", "sub": "two rare cutters", "k1": 8, "k2": 8, "note": "Fragments average tens of kb -- essentially never useful for RAD-seq. This is why you never pair two rare cutters." }
+        ]
+      },
+      "qc": null
+    }
+  ],
+  "nextModule": null
+}
