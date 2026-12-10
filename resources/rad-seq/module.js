@@ -637,25 +637,75 @@
     return { timeline: tl };
   }
 
-  // Final step: a pooled, amplified library ready to sequence -- colour-
-  // coded to the same four indices used throughout, as a generic stand-in
-  // rather than a literal re-merge of the three separate pools (which stay
-  // physically separate all the way through sequencing).
-  function drawFinalPool(svg) {
+  // Final step: three externally-indexed pools converge into one tube,
+  // directly continuing Library PCR's combinatorial-indexing point -- now
+  // that every library carries a unique (P1 barcode, external index) pair,
+  // the three pools no longer need to stay apart. Same column layout as
+  // Pool samples, but each bar is labelled with both indices, and every
+  // column lands in the same single tube instead of its own.
+  function buildFinalPoolAnimation(svg) {
     svg.innerHTML = '';
+    const colXs = [130, 350, 570];
+    const extLabels = ['Index1', 'Index2', 'Index3'];
     const n = POOL_INDICES.length;
-    const centerX = STAGE_W / 2, y = MID_Y - 10;
-    const pooledW = 220, pooledH = 28;
-    const g = DNA.group(svg, {});
-    DNA.el('rect', { x: centerX - pooledW / 2, y: y - pooledH / 2, width: pooledW, height: pooledH, rx: pooledH / 2, fill: 'var(--mol-backbone)' }, g);
-    const chipW = (pooledW - 14) / n;
-    POOL_INDICES.forEach((s, i) => {
-      DNA.el('rect', { x: centerX - pooledW / 2 + 7 + i * chipW, y: y - pooledH / 2 + 4, width: chipW - 3, height: pooledH - 8, rx: 2, fill: s.color }, g);
+    const barW = 92, barH = 11, gapY = 5;
+    const startY = 14;
+    const tubeCx = 350, tubeTopY = 133, tubeW = 76;
+    const enterX = tubeCx, enterY = tubeTopY - 12;
+
+    const columns = colXs.map((cx, ci) => {
+      const bars = POOL_INDICES.map((idx, i) => {
+        const y = startY + i * (barH + gapY);
+        const g = DNA.group(svg, {});
+        DNA.el('rect', { x: cx - barW / 2, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: idx.color }, g);
+        DNA.el('text', {
+          x: cx, y: y + 3, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+          'font-size': 8, 'font-weight': 700, fill: '#fff'
+        }, g).textContent = `${extLabels[ci]}-${idx.label.replace(' ', '')}`;
+        return { g, y };
+      });
+      return { cx, bars };
     });
-    DNA.el('text', {
-      x: centerX, y: y + pooledH / 2 + 28, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
-      'font-size': 14, fill: 'var(--ink-soft)'
-    }, svg).textContent = 'Pooled, amplified library -- ready to sequence';
+
+    const tube = drawTubeIcon(svg, tubeCx, tubeTopY, tubeW);
+    const label = DNA.el('text', {
+      x: tubeCx, y: tube.y + tube.height + 16, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+      'font-size': 12, fill: 'var(--ink-soft)', opacity: 0
+    }, svg);
+    label.textContent = 'Final pooled library';
+
+    // A 12-chip stripe settles at the collar once every library has
+    // landed, cycling through the four index colours three times -- one
+    // per originating pool -- rather than collapsing them into just four.
+    const stripe = DNA.group(svg, {});
+    const chipTotal = colXs.length * n;
+    const chipW = (tubeW - 12) / chipTotal;
+    for (let c = 0; c < colXs.length; c++) {
+      for (let i = 0; i < n; i++) {
+        const k = c * n + i;
+        DNA.el('rect', {
+          x: tubeCx - tubeW / 2 + 6 + k * chipW, y: tubeTopY - 5, width: Math.max(1, chipW - 1), height: 10, fill: POOL_INDICES[i].color
+        }, stripe);
+      }
+    }
+    gsap.set(stripe, { opacity: 0, scale: 0.6, transformOrigin: `${tubeCx}px ${tubeTopY}px` });
+
+    const tl = gsap.timeline({ paused: true });
+    for (let i = 0; i < n; i++) {
+      const at = 0.3 + i * 0.14;
+      columns.forEach(col => {
+        const dx = enterX - col.cx;
+        const dy = enterY - col.bars[i].y;
+        tl.to(col.bars[i].g, {
+          x: `+=${dx}`, y: `+=${dy}`, scale: 0.3, opacity: 0, duration: 0.7, ease: 'power2.inOut', transformOrigin: 'center center'
+        }, at);
+      });
+    }
+    const settleAt = 0.3 + n * 0.14 + 0.3;
+    tl.to(stripe, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, settleAt)
+      .to(label, { opacity: 1, duration: 0.3 }, settleAt + 0.15);
+
+    return { timeline: tl };
   }
 
   // ---------- variant-divergence notes (GBS/2b-RAD/original RAD-seq callouts
@@ -862,7 +912,8 @@
       const pcr = buildPCRAnimation(stageSvg, step.pcrCycles);
       wirePlayButton(section, pcr.timeline, 'Play PCR animation', 'Replay PCR animation');
     } else if (step.id === 'step6') {
-      drawFinalPool(stageSvg);
+      const finalPool = buildFinalPoolAnimation(stageSvg);
+      wirePlayButton(section, finalPool.timeline, 'Play final pooling animation', 'Replay final pooling animation');
     }
 
     // --- trace ---

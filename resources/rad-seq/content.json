@@ -158,8 +158,9 @@
     {
       "id": "step6",
       "title": "Pool and final QC",
-      "caption": "The amplified pool is quantified and checked one more time before sequencing. A tight, well-defined size distribution confirms size selection worked; concentration and molarity set how the pool gets diluted and loaded. From here it loads directly onto the sequencer -- same as a standard shotgun library, just carrying many barcoded samples' worth of a deliberately reduced, reproducible slice of each genome instead of the whole thing.",
+      "caption": "Because each library now carries a unique combination of its P1 barcode and the external index added during PCR, the three separate pools no longer need to stay apart -- they can be combined into one final pool without losing track of any individual. That single pool is then quantified and checked one more time before sequencing: a tight, well-defined size distribution confirms size selection worked; concentration and molarity set how the pool gets diluted and loaded. From here it loads directly onto the sequencer -- same as a standard shotgun library, just carrying many combinatorially-indexed samples' worth of a deliberately reduced, reproducible slice of each genome instead of the whole thing.",
       "trace": { "peaks": [ { "center": 400, "height": 1.0, "width": 55 } ] },
+      "animated": true,
       "qc": { "concentration": "14.2 ng/µL", "molarity": "4.8 nM", "average_size": "412 bp" }
     }
   ],
