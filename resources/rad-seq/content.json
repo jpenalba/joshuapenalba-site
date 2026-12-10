@@ -124,7 +124,7 @@
     {
       "id": "step3",
       "title": "Pool samples",
-      "caption": "Because every sample's P1 adapter already carries a unique barcode, differently-barcoded samples can be combined into a single tube right here -- long before PCR or sequencing. From this point on, size selection, amplification and loading all happen once for the whole pool instead of once per sample, which is a big part of why RAD-seq scales to hundreds of individuals at a reasonable cost -- samples multiplex much earlier than in standard shotgun library prep.",
+      "caption": "Because every sample's P1 adapter already carries a barcode, samples can be pooled into a single tube per barcode set -- but most projects have far more samples than there are unique barcodes on hand, so the same small set gets reused across several separate pools instead of stretched thin. Here, four indices are reused across three tubes (twelve libraries total); each pool then moves through size selection, amplification and loading as one unit, which is a big part of why RAD-seq scales to hundreds of individuals at a reasonable cost. The pools stay physically separate from here on (e.g. different sequencing lanes), so reusing the same four barcodes never causes confusion about which sample a read came from.",
       "trace": { "peaks": [ { "center": 360, "height": 0.6, "width": 90 }, { "center": 400, "height": 0.75, "width": 85 }, { "center": 420, "height": 0.55, "width": 95 }, { "center": 375, "height": 0.5, "width": 80 } ] },
       "animated": true,
       "qc": null

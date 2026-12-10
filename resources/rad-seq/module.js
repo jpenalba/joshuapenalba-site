@@ -453,54 +453,89 @@
   }
 
   // ---------- pool samples, animated ----------
-  const POOL_SAMPLES = [
-    { label: 'Sample A', color: 'var(--reg-p5)' },
-    { label: 'Sample B', color: 'var(--reg-read1)' },
-    { label: 'Sample C', color: 'var(--reg-p7)' },
-    { label: 'Sample D', color: 'var(--reg-i7)' }
+  // Four indices (A-D) are reused across three separate pools/tubes rather
+  // than needing a unique index per sample -- a common way to multiplex far
+  // more samples than the number of distinct barcodes on hand, since each
+  // pool stays physically separate from the others downstream (e.g. its own
+  // sequencing lane), so the same index can't be confused between pools.
+  const POOL_INDICES = [
+    { label: 'Index A', color: 'var(--reg-p5)' },
+    { label: 'Index B', color: 'var(--reg-read1)' },
+    { label: 'Index C', color: 'var(--reg-p7)' },
+    { label: 'Index D', color: 'var(--reg-i7)' }
   ];
+  const POOL_TUBE_LABELS = ['Pool 1', 'Pool 2', 'Pool 3'];
+
+  // Eppendorf tube icon (open lid), a shared illustration asset rather than
+  // a hand-drawn shape -- see resources/illustrations/. Its own viewBox is
+  // 83.02x123.66, with the tube body roughly centred at local x=56 and
+  // its collar at local y=38.5; (cx, topY) positions that collar point.
+  function drawTubeIcon(svg, cx, topY, w) {
+    const scale = w / 83.02, h = 123.66 * scale;
+    const x = cx - 56 * scale, y = topY - 38.5 * scale;
+    DNA.el('image', { x, y, width: w, height: h, href: '../illustrations/eppendorf-open.svg' }, svg);
+    return { x, y, width: w, height: h };
+  }
 
   function buildPoolAnimation(svg) {
     svg.innerHTML = '';
-    const n = POOL_SAMPLES.length;
-    const barW = 110, barH = 18, gapY = 16;
-    const startY = 28, centerX = STAGE_W / 2;
+    const tubeXs = [130, 350, 570];
+    const tubeW = 60, tubeTopY = 132;
+    const n = POOL_INDICES.length;
+    const barW = 56, barH = 13, gapY = 7;
+    const startY = 16;
+    const enterY = tubeTopY - 8;
 
-    const bars = POOL_SAMPLES.map((s, i) => {
-      const y = startY + i * (barH + gapY);
-      const g = DNA.group(svg, {});
-      DNA.el('rect', { x: centerX - barW / 2, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: s.color }, g);
-      DNA.el('text', {
-        x: centerX, y: y + 4, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
-        'font-size': 11, 'font-weight': 700, fill: '#fff'
-      }, g).textContent = s.label;
-      return { g, y };
-    });
+    const tubeGroups = tubeXs.map((cx, ti) => {
+      const tube = drawTubeIcon(svg, cx, tubeTopY, tubeW);
+      const label = DNA.el('text', {
+        x: cx, y: tube.y + tube.height + 16, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+        'font-size': 12, fill: 'var(--ink-soft)', opacity: 0
+      }, svg);
+      label.textContent = POOL_TUBE_LABELS[ti];
 
-    const poolY = startY + n * (barH + gapY) + 24;
-    const pooledW = 150, pooledH = 22;
-    const pooled = DNA.group(svg, {});
-    DNA.el('rect', { x: centerX - pooledW / 2, y: poolY - pooledH / 2, width: pooledW, height: pooledH, rx: pooledH / 2, fill: 'var(--mol-backbone)' }, pooled);
-    const chipW = (pooledW - 12) / n;
-    POOL_SAMPLES.forEach((s, i) => {
-      DNA.el('rect', { x: centerX - pooledW / 2 + 6 + i * chipW, y: poolY - pooledH / 2 + 3, width: chipW - 3, height: pooledH - 6, rx: 2, fill: s.color }, pooled);
+      const bars = POOL_INDICES.map((idx, i) => {
+        const y = startY + i * (barH + gapY);
+        const g = DNA.group(svg, {});
+        DNA.el('rect', { x: cx - barW / 2, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: idx.color }, g);
+        DNA.el('text', {
+          x: cx, y: y + 3.5, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+          'font-size': 9, 'font-weight': 700, fill: '#fff'
+        }, g).textContent = idx.label;
+        return { g, y };
+      });
+
+      // A small multi-colour stripe settles at the tube's collar once its
+      // four libraries have landed, standing in for the mixed pool inside.
+      const chipW = (tubeW - 16) / n;
+      const stripe = DNA.group(svg, {});
+      POOL_INDICES.forEach((idx, i) => {
+        DNA.el('rect', {
+          x: cx - tubeW / 2 + 8 + i * chipW, y: tubeTopY - 5, width: chipW - 2, height: 10, rx: 2, fill: idx.color
+        }, stripe);
+      });
+      gsap.set(stripe, { opacity: 0, scale: 0.6, transformOrigin: `${cx}px ${tubeTopY}px` });
+
+      return { bars, label, stripe };
     });
-    const poolLabel = DNA.el('text', {
-      x: centerX, y: poolY + pooledH / 2 + 22, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
-      'font-size': 13, fill: 'var(--ink-soft)', opacity: 0
-    }, svg);
-    poolLabel.textContent = 'Pooled library';
-    gsap.set(pooled, { opacity: 0, scale: 0.7, transformOrigin: `${centerX}px ${poolY}px` });
 
     const tl = gsap.timeline({ paused: true });
-    bars.forEach((b, i) => {
-      tl.to(b.g, {
-        y: `+=${poolY - b.y}`, scale: 0.4, opacity: 0, duration: 0.8, ease: 'power2.inOut',
-        transformOrigin: 'center center'
-      }, 0.3 + i * 0.12);
+    // All three tubes receive the same-index library at the same moment --
+    // one batched tween per index, across all three tubes at once, since
+    // the fall distance for a given index is identical in every tube.
+    for (let i = 0; i < n; i++) {
+      const at = 0.3 + i * 0.14;
+      const movers = tubeGroups.map(t => t.bars[i].g);
+      const dy = enterY - (startY + i * (barH + gapY));
+      tl.to(movers, {
+        y: `+=${dy}`, scale: 0.35, opacity: 0, duration: 0.7, ease: 'power2.inOut', transformOrigin: 'center center'
+      }, at);
+    }
+    const settleAt = 0.3 + n * 0.14 + 0.3;
+    tubeGroups.forEach((t, ti) => {
+      tl.to(t.stripe, { opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, settleAt + ti * 0.08)
+        .to(t.label, { opacity: 1, duration: 0.3 }, settleAt + ti * 0.08 + 0.15);
     });
-    tl.to(pooled, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)' }, 1.15)
-      .to(poolLabel, { opacity: 1, duration: 0.4 }, 1.4);
 
     return { timeline: tl };
   }
@@ -602,18 +637,19 @@
     return { timeline: tl };
   }
 
-  // Final step: the same pool from "Pool samples," now amplified and
-  // checked -- drawn as a static version of that step's end state (no
-  // motion left to show, the pool itself hasn't changed shape).
+  // Final step: a pooled, amplified library ready to sequence -- colour-
+  // coded to the same four indices used throughout, as a generic stand-in
+  // rather than a literal re-merge of the three separate pools (which stay
+  // physically separate all the way through sequencing).
   function drawFinalPool(svg) {
     svg.innerHTML = '';
-    const n = POOL_SAMPLES.length;
+    const n = POOL_INDICES.length;
     const centerX = STAGE_W / 2, y = MID_Y - 10;
     const pooledW = 220, pooledH = 28;
     const g = DNA.group(svg, {});
     DNA.el('rect', { x: centerX - pooledW / 2, y: y - pooledH / 2, width: pooledW, height: pooledH, rx: pooledH / 2, fill: 'var(--mol-backbone)' }, g);
     const chipW = (pooledW - 14) / n;
-    POOL_SAMPLES.forEach((s, i) => {
+    POOL_INDICES.forEach((s, i) => {
       DNA.el('rect', { x: centerX - pooledW / 2 + 7 + i * chipW, y: y - pooledH / 2 + 4, width: chipW - 3, height: pooledH - 8, rx: 2, fill: s.color }, g);
     });
     DNA.el('text', {
