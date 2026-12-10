@@ -147,7 +147,7 @@
     {
       "id": "step5",
       "title": "Library PCR",
-      "caption": "The size-selected pool is amplified by PCR, using primers that anneal to the P5 and P7 sequences at each end -- the same strategy used in standard shotgun library prep, since by this point every fragment already has the same two ends regardless of which RAD variant produced it. Each cycle roughly doubles the number of molecules, turning a few nanograms of pooled, size-selected library into enough material to load on a sequencer.",
+      "caption": "The size-selected pool is amplified by PCR, using primers that anneal to the P5 and P7 sequences at each end -- the same strategy used in standard shotgun library prep, since by this point every fragment already has the same two ends regardless of which RAD variant produced it. Each cycle roughly doubles the number of molecules, turning a few nanograms of pooled, size-selected library into enough material to load on a sequencer. These primers can also carry a second, pool-level index -- external to each library's own P1 barcode -- turning this into combinatorial indexing: pair that external index with the four reused P1 barcodes from Pool samples, and twelve libraries become twelve unique (P1 barcode, pool index) combinations, so even if all three pools are later combined and sequenced together, every individual stays distinguishable without needing twelve unique barcodes from the start.",
       "animated": true,
       "pcrCycles": 6,
       "variantNotes": [
