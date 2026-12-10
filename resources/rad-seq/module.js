@@ -719,6 +719,281 @@
     return { timeline: tl };
   }
 
+  // ---------- "Break it" mode: collapsible, tabbed failure-mode sections.
+  // Same convention as the Illumina module (a toggle, tabs, a small stage
+  // diagram + a chart + a mitigation note), duplicated here per the
+  // established per-module policy rather than shared. ----------
+  const BREAKIT_W = 640, BREAKIT_H = 140;
+
+  // Digestion failures share one visual: a simplified two-lane "expected vs
+  // observed" band comparison (not a full gel-well render -- the breakit
+  // stage is wide and short, and all that matters here is which bands
+  // showed up where they shouldn't, or didn't show up at all).
+  function drawBreakItBandComparison(svg, expectedBands, observedBands) {
+    const laneW = 16, gapX = 200;
+    const x1 = BREAKIT_W / 2 - gapX / 2, x2 = BREAKIT_W / 2 + gapX / 2;
+    const yTop = 14, yBot = BREAKIT_H - 28;
+    const bpMin = 60, bpMax = 1050;
+    const bpToY = bp => yBot - ((bp - bpMin) / (bpMax - bpMin)) * (yBot - yTop);
+
+    [{ x: x1, label: 'Expected', bands: expectedBands }, { x: x2, label: 'Observed', bands: observedBands }].forEach(lane => {
+      DNA.el('rect', { x: lane.x - laneW / 2, y: yTop, width: laneW, height: yBot - yTop, rx: 3, fill: 'var(--gel-bg)' }, svg);
+      lane.bands.forEach(bp => {
+        const y = bpToY(bp);
+        const known = expectedBands.includes(bp);
+        DNA.el('rect', {
+          x: lane.x - laneW / 2 - 3, y: y - 2, width: laneW + 6, height: 4, rx: 2,
+          fill: 'var(--gel-band)', opacity: known ? 0.95 : 0.6
+        }, svg);
+      });
+      DNA.el('text', {
+        x: lane.x, y: yBot + 20, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+        'font-size': 14, fill: 'var(--ink-soft)'
+      }, svg).textContent = lane.label;
+    });
+  }
+
+  // Adapter dimer: P1 and P2 ligated straight to each other, with no
+  // fragment between them -- the short, no-insert product that out-
+  // competes real library molecules during PCR.
+  function drawBreakItAdapterDimer(svg) {
+    const cx = BREAKIT_W / 2, cy = BREAKIT_H / 2;
+    const fh = 11, fgap = 7, p1CapLen = 34, stemW = 14, armLength = 38, spread = 25;
+    const w = 14;
+    const leftX = cx - w / 2, rightX = cx + w / 2;
+    DNA.fragmentOverhang(svg, { x: leftX, y: cy, width: w, height: fh, gap: fgap, overhangs: {} });
+    drawP1Adapter(svg, { x: leftX, y: cy, dir: -1, fh, fgap, capLen: p1CapLen });
+    drawYAdapterEnd(svg, {
+      x: rightX, y: cy, dir: 1, fh, fgap, stemW, stemColor: 'var(--reg-read1)', armLength, spread,
+      colorTop: 'var(--reg-p7)', colorBottom: 'var(--reg-i7)'
+    });
+    DNA.el('text', {
+      x: cx, y: cy - fgap / 2 - fh / 2 - spread - 14, 'text-anchor': 'middle',
+      'font-family': "'IBM Plex Mono', monospace", 'font-size': 15, fill: 'var(--ink-soft)'
+    }, svg).textContent = 'P1-P2 dimer, no insert';
+  }
+
+  // Chimeric ligation: two digested fragments joined directly to each
+  // other (no adapter at the junction) before P1/P2 cap the two true outer
+  // ends -- a fusion the trace can't distinguish from a real long insert.
+  function drawBreakItChimera(svg) {
+    const cx = BREAKIT_W / 2, cy = BREAKIT_H / 2;
+    const fh = 11, fgap = 7, p1CapLen = 34, stemW = 14, armLength = 38, spread = 25;
+    const segW = 120, totalW = segW * 2;
+    const leftX = cx - totalW / 2, rightX = cx + totalW / 2;
+    DNA.fragmentOverhang(svg, { x: leftX, y: cy, width: totalW, height: fh, gap: fgap, overhangs: {} });
+    drawP1Adapter(svg, { x: leftX, y: cy, dir: -1, fh, fgap, capLen: p1CapLen });
+    drawYAdapterEnd(svg, {
+      x: rightX, y: cy, dir: 1, fh, fgap, stemW, stemColor: 'var(--reg-read1)', armLength, spread,
+      colorTop: 'var(--reg-p7)', colorBottom: 'var(--reg-i7)'
+    });
+    const midX = leftX + segW;
+    const topY = cy - fgap / 2 - fh / 2, botY = cy + fgap / 2 + fh / 2;
+    DNA.el('line', {
+      x1: midX, y1: topY - 6, x2: midX, y2: botY + 6,
+      stroke: 'var(--reg-p7)', 'stroke-width': 2.5, 'stroke-dasharray': '3 3'
+    }, svg);
+    DNA.el('text', {
+      x: midX, y: topY - 14, 'text-anchor': 'middle',
+      'font-family': "'IBM Plex Mono', monospace", 'font-size': 14, fill: 'var(--reg-p7)'
+    }, svg).textContent = 'fusion junction';
+  }
+
+  // A resolved, fully double-stranded molecule with coloured end caps, for
+  // break-it diagrams that need several molecules at once rather than the
+  // doubling-grid animation's single repeated shape.
+  function pcrMoleculeWithCaps(parent, x, y, w, capW) {
+    const g = DNA.group(parent, { class: 'pcr-molecule' });
+    const fh = 3, fgap = 2;
+    const rows = [
+      { y: y - fgap / 2 - fh, left: 'var(--reg-p5)', right: 'var(--reg-p7)' },
+      { y: y + fgap / 2, left: 'var(--reg-i5)', right: 'var(--reg-i7)' }
+    ];
+    rows.forEach(r => {
+      DNA.el('rect', { x: x - w / 2, y: r.y, width: capW, height: fh, fill: r.left }, g);
+      DNA.el('rect', { x: x - w / 2 + capW, y: r.y, width: w - capW * 2, height: fh, rx: 1, fill: 'var(--mol-backbone)' }, g);
+      DNA.el('rect', { x: x + w / 2 - capW, y: r.y, width: capW, height: fh, fill: r.right }, g);
+    });
+    return g;
+  }
+
+  // Over-amplification: three "origin" molecules each surrounded by a
+  // cloud of faint, identical copies -- duplicates of a few starting
+  // templates rather than new unique fragments.
+  function drawBreakItDuplicates(svg) {
+    const originX = [110, 320, 530];
+    const originY = [55, 85, 58];
+    const w = 30, capW = 6;
+    const dupOffsets = [[20, 16], [38, 8], [14, 30], [44, 26], [-18, 18], [28, -14], [-10, 30]];
+    originX.forEach((ox, i) => {
+      const oy = originY[i];
+      dupOffsets.forEach(([dx, dy]) => {
+        const g = pcrMoleculeWithCaps(svg, ox + dx, oy + dy, w * 0.55, capW * 0.55);
+        g.setAttribute('opacity', '0.3');
+      });
+      pcrMoleculeWithCaps(svg, ox, oy, w, capW);
+    });
+  }
+
+  function drawDuplicateRateChart(svg) {
+    DNA.el('line', { x1: TRACE_PAD, y1: TRACE_H - TRACE_PAD, x2: TRACE_W - TRACE_PAD, y2: TRACE_H - TRACE_PAD, stroke: 'var(--line-strong)', 'stroke-width': 1 }, svg);
+    [0, 2, 4, 6, 8].forEach(c => {
+      const cx = TRACE_PAD + (c / 8) * (TRACE_W - TRACE_PAD * 2);
+      DNA.el('text', { x: cx, y: TRACE_H + 18, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 18, fill: 'var(--ink-soft)' }, svg).textContent = c;
+    });
+    DNA.el('text', { x: TRACE_W / 2, y: TRACE_H + 42, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 17, fill: 'var(--ink-soft)' }, svg).textContent = 'PCR cycle';
+
+    const topY = TRACE_PAD, botY = TRACE_H - TRACE_PAD, range = botY - topY;
+    const x = c => TRACE_PAD + (c / 8) * (TRACE_W - TRACE_PAD * 2);
+    const y = v => botY - v * range;
+
+    DNA.el('text', { x: TRACE_W - TRACE_PAD, y: topY - 6, 'text-anchor': 'end', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 13, fill: 'var(--ink-faint)' }, svg).textContent = '% unique reads';
+
+    const n = 80;
+    let d = '';
+    for (let i = 0; i <= n; i++) {
+      const c = (i / n) * 8;
+      const v = 1 / (1 + Math.exp((c - 4.3) * 1.3));
+      d += (i === 0 ? 'M' : ' L') + ` ${x(c)} ${y(v)}`;
+    }
+    DNA.el('path', { d, fill: 'none', stroke: 'var(--reg-p7)', 'stroke-width': 2.4 }, svg);
+  }
+
+  // GC bias: a strand of alternating GC-rich / AT-rich stretches, cut
+  // mostly near the GC-rich edges rather than evenly along its length.
+  function drawBreakItGCBias(svg) {
+    const y = 78;
+    const segs = [
+      { x: 30, w: 70, gc: true }, { x: 100, w: 50, gc: false }, { x: 150, w: 65, gc: true },
+      { x: 215, w: 55, gc: false }, { x: 270, w: 70, gc: true }, { x: 340, w: 60, gc: false },
+      { x: 400, w: 75, gc: true }, { x: 475, w: 55, gc: false }, { x: 530, w: 60, gc: true }
+    ];
+    segs.forEach(s => {
+      DNA.el('rect', { x: s.x, y: y - 7, width: s.w, height: 14, fill: s.gc ? 'var(--reg-read1)' : 'var(--reg-i5)', opacity: 0.55 }, svg);
+    });
+    [100, 150, 270, 340, 400, 530].forEach(x => {
+      DNA.el('line', { x1: x, y1: y - 16, x2: x, y2: y + 16, stroke: 'var(--ink)', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, svg);
+    });
+    DNA.el('rect', { x: 30, y: 18, width: 12, height: 12, rx: 2, fill: 'var(--reg-read1)', opacity: 0.55 }, svg);
+    DNA.el('text', { x: 48, y: 28, 'font-family': "'IBM Plex Mono', monospace", 'font-size': 13, fill: 'var(--ink-soft)' }, svg).textContent = 'GC-rich';
+    DNA.el('rect', { x: 125, y: 18, width: 12, height: 12, rx: 2, fill: 'var(--reg-i5)', opacity: 0.55 }, svg);
+    DNA.el('text', { x: 143, y: 28, 'font-family': "'IBM Plex Mono', monospace", 'font-size': 13, fill: 'var(--ink-soft)' }, svg).textContent = 'AT-rich';
+  }
+
+  function drawGCCoverageChart(svg) {
+    DNA.el('line', { x1: TRACE_PAD, y1: TRACE_H - TRACE_PAD, x2: TRACE_W - TRACE_PAD, y2: TRACE_H - TRACE_PAD, stroke: 'var(--line-strong)', 'stroke-width': 1 }, svg);
+    [0, 25, 50, 75, 100].forEach(g => {
+      const gx = TRACE_PAD + (g / 100) * (TRACE_W - TRACE_PAD * 2);
+      DNA.el('text', { x: gx, y: TRACE_H + 18, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 18, fill: 'var(--ink-soft)' }, svg).textContent = g;
+    });
+    DNA.el('text', { x: TRACE_W / 2, y: TRACE_H + 42, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 17, fill: 'var(--ink-soft)' }, svg).textContent = '% GC content';
+
+    const topY = TRACE_PAD, botY = TRACE_H - TRACE_PAD, range = botY - topY;
+    const x = g => TRACE_PAD + (g / 100) * (TRACE_W - TRACE_PAD * 2);
+    const covY = v => botY - v * 0.55 * range;
+
+    DNA.el('line', { x1: TRACE_PAD, y1: covY(1), x2: TRACE_W - TRACE_PAD, y2: covY(1), stroke: 'var(--ink-faint)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, svg);
+    DNA.el('text', { x: TRACE_W - TRACE_PAD, y: covY(1) - 7, 'text-anchor': 'end', 'font-family': "'IBM Plex Mono', monospace", 'font-size': 13, fill: 'var(--ink-faint)' }, svg).textContent = 'expected (even)';
+
+    const n = 100;
+    let d = '';
+    for (let i = 0; i <= n; i++) {
+      const g = (i / n) * 100;
+      const v = 1 - 0.65 * (((g - 50) / 50) ** 2);
+      d += (i === 0 ? 'M' : ' L') + ` ${x(g)} ${covY(v)}`;
+    }
+    DNA.el('path', { d, fill: 'none', stroke: 'var(--reg-p7)', 'stroke-width': 2.4 }, svg);
+  }
+
+  function buildBreakIt(mount, data) {
+    mount.innerHTML = `
+      <button type="button" class="breakit-toggle" aria-expanded="false">
+        <span class="breakit-chevron">›</span><h3>${data.title}</h3>
+      </button>
+      <div class="breakit-body" hidden>
+        <div class="breakit-tabs" role="tablist"></div>
+        <p class="breakit-text"></p>
+        <div class="breakit-visual">
+          <div class="stage-card breakit-stage-card">
+            <svg class="breakit-stage" viewBox="0 0 ${BREAKIT_W} ${BREAKIT_H}" role="img" aria-label="Diagram of the selected failure"></svg>
+          </div>
+          <div class="data-panel">
+            <p class="data-panel-title mono breakit-chart-title"></p>
+            <svg class="breakit-chart" viewBox="0 0 ${TRACE_W} ${TRACE_VIEW_H}" role="img" aria-label="Fingerprint of the selected failure"></svg>
+            <p class="breakit-mitigation"></p>
+          </div>
+        </div>
+      </div>
+    `;
+    const toggleBtn = mount.querySelector('.breakit-toggle');
+    const body = mount.querySelector('.breakit-body');
+    const tabs = mount.querySelector('.breakit-tabs');
+    const textEl = mount.querySelector('.breakit-text');
+    const stageSvg = mount.querySelector('.breakit-stage');
+    const chartSvg = mount.querySelector('.breakit-chart');
+    const chartTitle = mount.querySelector('.breakit-chart-title');
+    const mitigationEl = mount.querySelector('.breakit-mitigation');
+
+    const buttons = {};
+    data.failures.forEach(f => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'breakit-tab';
+      btn.textContent = f.label;
+      btn.setAttribute('role', 'tab');
+      btn.addEventListener('click', () => show(f.id));
+      tabs.appendChild(btn);
+      buttons[f.id] = btn;
+    });
+
+    function show(id) {
+      const f = data.failures.find(x => x.id === id);
+      Object.entries(buttons).forEach(([bid, b]) => {
+        b.classList.toggle('is-active', bid === id);
+        b.setAttribute('aria-selected', String(bid === id));
+      });
+      textEl.textContent = f.mechanism + ' ' + f.fingerprint;
+      mitigationEl.innerHTML = `<strong>Mitigation:</strong> ${f.mitigation}`;
+      stageSvg.innerHTML = '';
+      chartSvg.innerHTML = '';
+      if (f.visual === 'digestbands') {
+        chartTitle.textContent = 'DNA fragment distribution';
+        drawBreakItBandComparison(stageSvg, f.expectedBands, f.observedBands.map(b => b.bp));
+        buildTrace(chartSvg, f.observedBands.map(b => ({
+          center: b.bp, height: f.expectedBands.includes(b.bp) ? 0.85 : 0.6, width: b.width
+        })));
+      } else if (f.visual === 'dimer') {
+        chartTitle.textContent = 'DNA fragment distribution';
+        drawBreakItAdapterDimer(stageSvg);
+        buildTrace(chartSvg, f.traces);
+      } else if (f.visual === 'chimera') {
+        chartTitle.textContent = 'DNA fragment distribution';
+        drawBreakItChimera(stageSvg);
+        buildTrace(chartSvg, f.traces);
+      } else if (f.visual === 'duplicates') {
+        chartTitle.textContent = 'Unique reads vs. PCR cycle';
+        drawBreakItDuplicates(stageSvg);
+        drawDuplicateRateChart(chartSvg);
+      } else if (f.gc) {
+        chartTitle.textContent = 'Coverage vs. GC content';
+        drawBreakItGCBias(stageSvg);
+        drawGCCoverageChart(chartSvg);
+      }
+    }
+
+    let built = false;
+    toggleBtn.addEventListener('click', () => {
+      const willOpen = body.hidden;
+      body.hidden = !willOpen;
+      toggleBtn.setAttribute('aria-expanded', String(willOpen));
+      toggleBtn.classList.toggle('is-open', willOpen);
+      if (willOpen && !built) {
+        built = true;
+        show(data.failures[0].id);
+      }
+    });
+  }
+
   // ---------- variant-divergence notes (GBS/2b-RAD/original RAD-seq callouts
   // at steps where they actually differ from the depicted ddRAD default) ----------
   function buildVariantNotes(mount, notes) {
@@ -897,6 +1172,7 @@
       ${step.variantNotes ? '<div class="variant-notes-block"></div>' : ''}
       ${step.inputQC ? '<div class="breakit-block inputqc-block"></div>' : ''}
       ${step.enzymeChoice ? '<div class="breakit-block enzyme-choice-block"></div>' : ''}
+      ${step.breakIt ? '<div class="breakit-block step-breakit-block"></div>' : ''}
     `;
     container.appendChild(section);
 
@@ -959,6 +1235,9 @@
     }
     if (step.enzymeChoice) {
       buildEnzymeChoice(section.querySelector('.enzyme-choice-block'), step.enzymeChoice);
+    }
+    if (step.breakIt) {
+      buildBreakIt(section.querySelector('.step-breakit-block'), step.breakIt);
     }
 
     // --- reveal on scroll ---

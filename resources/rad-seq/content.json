@@ -106,6 +106,41 @@
           { "id": "8-8", "label": "Two 8-cutters", "sub": "two rare cutters", "k1": 8, "k2": 8, "note": "Fragments average tens of kb -- essentially never useful for RAD-seq. This is why you never pair two rare cutters." }
         ]
       },
+      "breakIt": {
+        "title": "Break it: common digestion failures",
+        "failures": [
+          {
+            "id": "incomplete",
+            "label": "Incomplete digestion",
+            "mechanism": "Too little enzyme, a short incubation, or inhibitors carried over from extraction can leave some template DNA completely uncut.",
+            "fingerprint": "The normal set of digest bands is still there, but a large, high-molecular-weight smear persists near the well -- undigested genomic DNA that never got the chance to become a usable fragment.",
+            "mitigation": "Titrate enzyme units and incubation time against a known-good sample, and confirm input DNA is free of leftover extraction reagents (a clean A260/230) before scaling the digest up to a full plate.",
+            "visual": "digestbands",
+            "expectedBands": [320, 410, 480],
+            "observedBands": [ { "bp": 320, "width": 14 }, { "bp": 410, "width": 14 }, { "bp": 480, "width": 14 }, { "bp": 950, "width": 75 } ]
+          },
+          {
+            "id": "staractivity",
+            "label": "Star activity",
+            "mechanism": "Excess enzyme, a glycerol concentration above about 5% of the reaction volume, or substituting the wrong buffer and divalent cation lets the enzyme cut at non-canonical, look-alike sites.",
+            "fingerprint": "Extra bands appear that don't match the expected set, and they won't reproduce if the same sample is re-digested under proper conditions -- undermining the very thing that makes RAD-seq reproducible: cutting the same sites every time.",
+            "mitigation": "Use the enzyme's recommended buffer, keep glycerol contributed by the enzyme stock under 5% of the total reaction volume, and reduce enzyme units or incubation time if extra bands persist.",
+            "visual": "digestbands",
+            "expectedBands": [320, 410, 480],
+            "observedBands": [ { "bp": 230, "width": 14 }, { "bp": 320, "width": 14 }, { "bp": 410, "width": 14 }, { "bp": 480, "width": 14 }, { "bp": 560, "width": 14 } ]
+          },
+          {
+            "id": "methylsensitive",
+            "label": "Methylation-sensitive cutting",
+            "mechanism": "Choosing a methylation-sensitive enzyme by mistake -- for example MspI's isoschizomer HpaII, which is blocked by CpG methylation -- means some recognition sites never get cut at all.",
+            "fingerprint": "One or more expected bands are faint or missing outright, and which ones varies between individuals or tissues, since methylation patterns differ between them -- the fragment isn't absent from the genome, it was simply never released.",
+            "mitigation": "Confirm a candidate enzyme is explicitly described as methylation-insensitive before committing a study to it, rather than assuming an isoschizomer behaves the same way as the one actually validated in the literature.",
+            "visual": "digestbands",
+            "expectedBands": [320, 410, 480],
+            "observedBands": [ { "bp": 320, "width": 14 }, { "bp": 480, "width": 14 } ]
+          }
+        ]
+      },
       "qc": null
     },
     {
@@ -119,6 +154,29 @@
         { "id": "gbs", "label": "GBS", "note": "A single enzyme leaves the same sticky end on both sides, so P1 and P2 both ligate directly -- there's no rare-cutter/frequent-cutter distinction to sort fragments by." },
         { "id": "2brad", "label": "2b-RAD", "note": "Adapters ligate directly onto the short, uniform fragment the enzyme already released -- again, no sorting by cutter type needed." }
       ],
+      "breakIt": {
+        "title": "Break it: common ligation failures",
+        "failures": [
+          {
+            "id": "dimer",
+            "label": "Adapter dimers",
+            "mechanism": "When P1 and P2 adapters are in excess relative to digested fragments -- or input DNA is very low -- the two adapters can ligate directly to each other instead of each finding a fragment.",
+            "fingerprint": "Produces a short, sharp peak with no real insert at all. It PCR-amplifies efficiently and can dominate the sequenced pool, wasting reads on empty adapter-adapter products.",
+            "mitigation": "Keep the adapter-to-fragment molar ratio in the recommended range, and confirm size selection excludes anything below the shortest real insert plus adapter length.",
+            "visual": "dimer",
+            "traces": [ { "center": 90, "width": 14, "height": 1.0 }, { "center": 380, "width": 60, "height": 0.18 } ]
+          },
+          {
+            "id": "chimera",
+            "label": "Chimeric/mismatched ligation",
+            "mechanism": "Two digested fragments can ligate directly to each other, sticky end to sticky end, before an adapter occupies either one -- stitching two unrelated genomic regions into a single molecule.",
+            "fingerprint": "Looks just like a longer real fragment on a size trace, so it isn't caught before sequencing. It only surfaces afterward, as reads that appear to span an impossible genomic fusion.",
+            "mitigation": "Keep ligation reactions cold, brief, and at the protocol's recommended fragment concentration -- crowding too many open sticky ends into the reaction raises the odds two fragments find each other before an adapter does.",
+            "visual": "chimera",
+            "traces": [ { "center": 650, "width": 70, "height": 0.5 }, { "center": 380, "width": 90, "height": 0.22 } ]
+          }
+        ]
+      },
       "qc": null
     },
     {
@@ -153,6 +211,27 @@
       "variantNotes": [
         { "id": "gbs", "label": "GBS", "note": "GBS pools, often hundreds of samples at once, are sometimes amplified for fewer cycles to limit PCR duplicates given how large the pool already is." }
       ],
+      "breakIt": {
+        "title": "Break it: common PCR failures",
+        "failures": [
+          {
+            "id": "duplicates",
+            "label": "Over-amplification",
+            "mechanism": "Running too many PCR cycles, or starting from very little pooled, size-selected material, means the same original molecules get copied over and over. Eventually most of what's being amplified is PCR duplicates of a few starting molecules, not new, unique fragments.",
+            "fingerprint": "Doesn't show up on a size trace -- duplicate molecules are the same length as everything else. It only appears after sequencing, as a high fraction of reads mapping to the exact same position at the exact same locus.",
+            "mitigation": "Use fewer PCR cycles, start with more pooled input material, or add unique molecular identifiers (UMIs) before amplification so duplicates can be identified and removed computationally.",
+            "visual": "duplicates"
+          },
+          {
+            "id": "gcbias",
+            "label": "GC/AT bias",
+            "mechanism": "DNA polymerase has a harder time denaturing and copying through extremely GC-rich or AT-rich stretches, so those regions amplify less efficiently than the rest of the genome each cycle.",
+            "fingerprint": "Coverage becomes uneven across loci: GC-rich and AT-rich restriction fragments are systematically under-represented relative to the rest of the recovered loci.",
+            "mitigation": "Use fewer PCR cycles, and a polymerase/buffer formulated for high-GC amplification if the target genome is GC-extreme.",
+            "gc": true
+          }
+        ]
+      },
       "qc": null
     },
     {
