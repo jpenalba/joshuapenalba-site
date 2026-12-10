@@ -654,7 +654,7 @@
     const colXs = [130, 350, 570];
     const extLabels = ['Index1', 'Index2', 'Index3'];
     const n = POOL_INDICES.length;
-    const barW = 118, barH = 13, gapY = 5;
+    const barW = 140, barH = 15, gapY = 6;
     const startY = 14;
     const tubeCx = 350, tubeTopY = 133, tubeW = 76;
     const enterX = tubeCx, enterY = tubeTopY - 12;
@@ -665,11 +665,11 @@
         const g = DNA.group(svg, {});
         const barLeft = cx - barW / 2;
         DNA.el('rect', { x: barLeft, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: 'var(--bg)', stroke: 'var(--line-strong)', 'stroke-width': 1 }, g);
-        DNA.el('circle', { cx: barLeft + 9, cy: y, r: 3.2, fill: EXT_INDEX_COLORS[ci] }, g);
-        DNA.el('circle', { cx: barLeft + 17, cy: y, r: 3.2, fill: idx.color }, g);
+        DNA.el('circle', { cx: barLeft + 11, cy: y, r: 4.2, fill: EXT_INDEX_COLORS[ci] }, g);
+        DNA.el('circle', { cx: barLeft + 21, cy: y, r: 4.2, fill: idx.color }, g);
         DNA.el('text', {
-          x: barLeft + 25, y: y + 3, 'text-anchor': 'start', 'font-family': "'IBM Plex Mono', monospace",
-          'font-size': 8, 'font-weight': 700, fill: 'var(--ink)'
+          x: barLeft + 31, y: y + 3.5, 'text-anchor': 'start', 'font-family': "'IBM Plex Mono', monospace",
+          'font-size': 9.5, 'font-weight': 700, fill: 'var(--ink)'
         }, g).textContent = `${extLabels[ci]}-${idx.label.replace(' ', '')}`;
         return { g, y };
       });
