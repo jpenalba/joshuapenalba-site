@@ -643,12 +643,18 @@
   // the three pools no longer need to stay apart. Same column layout as
   // Pool samples, but each bar is labelled with both indices, and every
   // column lands in the same single tube instead of its own.
+  // Index1/2/3 get their own colours (reusing the three Okabe-Ito palette
+  // colours not already spoken for by POOL_INDICES' Index A-D), so every
+  // library reads as a unique two-colour combination: one swatch for which
+  // of the three original pools it came from, one for its P1 barcode.
+  const EXT_INDEX_COLORS = ['var(--reg-i5)', 'var(--reg-read2)', 'var(--mol-highlight)'];
+
   function buildFinalPoolAnimation(svg) {
     svg.innerHTML = '';
     const colXs = [130, 350, 570];
     const extLabels = ['Index1', 'Index2', 'Index3'];
     const n = POOL_INDICES.length;
-    const barW = 92, barH = 11, gapY = 5;
+    const barW = 118, barH = 13, gapY = 5;
     const startY = 14;
     const tubeCx = 350, tubeTopY = 133, tubeW = 76;
     const enterX = tubeCx, enterY = tubeTopY - 12;
@@ -657,10 +663,13 @@
       const bars = POOL_INDICES.map((idx, i) => {
         const y = startY + i * (barH + gapY);
         const g = DNA.group(svg, {});
-        DNA.el('rect', { x: cx - barW / 2, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: idx.color }, g);
+        const barLeft = cx - barW / 2;
+        DNA.el('rect', { x: barLeft, y: y - barH / 2, width: barW, height: barH, rx: barH / 2, fill: 'var(--bg)', stroke: 'var(--line-strong)', 'stroke-width': 1 }, g);
+        DNA.el('circle', { cx: barLeft + 9, cy: y, r: 3.2, fill: EXT_INDEX_COLORS[ci] }, g);
+        DNA.el('circle', { cx: barLeft + 17, cy: y, r: 3.2, fill: idx.color }, g);
         DNA.el('text', {
-          x: cx, y: y + 3, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
-          'font-size': 8, 'font-weight': 700, fill: '#fff'
+          x: barLeft + 25, y: y + 3, 'text-anchor': 'start', 'font-family': "'IBM Plex Mono', monospace",
+          'font-size': 8, 'font-weight': 700, fill: 'var(--ink)'
         }, g).textContent = `${extLabels[ci]}-${idx.label.replace(' ', '')}`;
         return { g, y };
       });
@@ -675,17 +684,19 @@
     label.textContent = 'Final pooled library';
 
     // A 12-chip stripe settles at the collar once every library has
-    // landed, cycling through the four index colours three times -- one
-    // per originating pool -- rather than collapsing them into just four.
+    // landed; each thin chip is itself split top/bottom into its two
+    // colours (external index on top, P1 barcode below), the same pairing
+    // each bar above showed, rather than collapsing down to just four.
     const stripe = DNA.group(svg, {});
     const chipTotal = colXs.length * n;
     const chipW = (tubeW - 12) / chipTotal;
     for (let c = 0; c < colXs.length; c++) {
       for (let i = 0; i < n; i++) {
         const k = c * n + i;
-        DNA.el('rect', {
-          x: tubeCx - tubeW / 2 + 6 + k * chipW, y: tubeTopY - 5, width: Math.max(1, chipW - 1), height: 10, fill: POOL_INDICES[i].color
-        }, stripe);
+        const chipX = tubeCx - tubeW / 2 + 6 + k * chipW;
+        const w = Math.max(1, chipW - 1);
+        DNA.el('rect', { x: chipX, y: tubeTopY - 5, width: w, height: 5, fill: EXT_INDEX_COLORS[c] }, stripe);
+        DNA.el('rect', { x: chipX, y: tubeTopY, width: w, height: 5, fill: POOL_INDICES[i].color }, stripe);
       }
     }
     gsap.set(stripe, { opacity: 0, scale: 0.6, transformOrigin: `${tubeCx}px ${tubeTopY}px` });
