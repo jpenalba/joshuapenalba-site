@@ -729,28 +729,50 @@
   // observed" band comparison (not a full gel-well render -- the breakit
   // stage is wide and short, and all that matters here is which bands
   // showed up where they shouldn't, or didn't show up at all).
-  function drawBreakItBandComparison(svg, expectedBands, observedBands) {
-    const laneW = 16, gapX = 200;
-    const x1 = BREAKIT_W / 2 - gapX / 2, x2 = BREAKIT_W / 2 + gapX / 2;
-    const yTop = 14, yBot = BREAKIT_H - 28;
-    const bpMin = 60, bpMax = 1050;
-    const bpToY = bp => yBot - ((bp - bpMin) / (bpMax - bpMin)) * (yBot - yTop);
+  // Same visual language as Input QC's gel (drawGel): a dark gel-bg card,
+  // a well per lane, discrete bands at their bp position -- just two
+  // lanes (Expected/Observed) instead of four, and a soft gradient smear
+  // in place of a crisp band wherever a failure's entry carries a wide
+  // `width` (undigested, high-molecular-weight DNA stuck near the well).
+  function drawBreakItBandComparison(svg, expectedBp, observedBands) {
+    const GEL_X = 70, GEL_Y = 8, GEL_W = BREAKIT_W - 140, GEL_H = BREAKIT_H - 34;
+    const defs = DNA.el('defs', {}, svg);
+    const grad = DNA.el('linearGradient', { id: 'biGelFade', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    DNA.el('stop', { offset: '0%', 'stop-color': 'var(--gel-band)', 'stop-opacity': 0.6 }, grad);
+    DNA.el('stop', { offset: '100%', 'stop-color': 'var(--gel-band)', 'stop-opacity': 0 }, grad);
 
-    [{ x: x1, label: 'Expected', bands: expectedBands }, { x: x2, label: 'Observed', bands: observedBands }].forEach(lane => {
-      DNA.el('rect', { x: lane.x - laneW / 2, y: yTop, width: laneW, height: yBot - yTop, rx: 3, fill: 'var(--gel-bg)' }, svg);
-      lane.bands.forEach(bp => {
+    DNA.el('rect', { x: GEL_X, y: GEL_Y, width: GEL_W, height: GEL_H, rx: 10, fill: 'var(--gel-bg)' }, svg);
+
+    const laneW = 54, margin = 56, slot = (GEL_W - margin * 2) / 2;
+    const bpMin = 60, bpMax = 1050;
+    const wellY = GEL_Y + 10, bandTop = wellY + 16, bandBottom = GEL_Y + GEL_H - 10;
+    const bpToY = bp => bandBottom - ((bp - bpMin) / (bpMax - bpMin)) * (bandBottom - bandTop);
+
+    function drawLane(cx, label, bands) {
+      const lx = cx - laneW / 2;
+      DNA.el('rect', { x: lx, y: wellY, width: laneW, height: 7, rx: 2, fill: 'var(--gel-well)' }, svg);
+      bands.forEach(b => {
+        const bp = typeof b === 'number' ? b : b.bp;
+        const width = typeof b === 'number' ? 0 : (b.width || 0);
         const y = bpToY(bp);
-        const known = expectedBands.includes(bp);
-        DNA.el('rect', {
-          x: lane.x - laneW / 2 - 3, y: y - 2, width: laneW + 6, height: 4, rx: 2,
-          fill: 'var(--gel-band)', opacity: known ? 0.95 : 0.6
-        }, svg);
+        if (width > 25) {
+          DNA.el('rect', { x: lx - 4, y: y - 16, width: laneW + 8, height: 32, fill: 'url(#biGelFade)' }, svg);
+        } else {
+          const known = expectedBp.includes(bp);
+          DNA.el('rect', {
+            x: lx - 4, y: y - 2.2, width: laneW + 8, height: 4.4, rx: 2.2,
+            fill: 'var(--gel-band)', opacity: known ? 0.95 : 0.55
+          }, svg);
+        }
       });
       DNA.el('text', {
-        x: lane.x, y: yBot + 20, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
+        x: cx, y: GEL_Y + GEL_H + 20, 'text-anchor': 'middle', 'font-family': "'IBM Plex Mono', monospace",
         'font-size': 14, fill: 'var(--ink-soft)'
-      }, svg).textContent = lane.label;
-    });
+      }, svg).textContent = label;
+    }
+
+    drawLane(GEL_X + margin + slot / 2, 'Expected', expectedBp);
+    drawLane(GEL_X + margin + slot + slot / 2, 'Observed', observedBands);
   }
 
   // Adapter dimer: P1 and P2 ligated straight to each other, with no
@@ -958,7 +980,7 @@
       chartSvg.innerHTML = '';
       if (f.visual === 'digestbands') {
         chartTitle.textContent = 'DNA fragment distribution';
-        drawBreakItBandComparison(stageSvg, f.expectedBands, f.observedBands.map(b => b.bp));
+        drawBreakItBandComparison(stageSvg, f.expectedBands, f.observedBands);
         buildTrace(chartSvg, f.observedBands.map(b => ({
           center: b.bp, height: f.expectedBands.includes(b.bp) ? 0.85 : 0.6, width: b.width
         })));
